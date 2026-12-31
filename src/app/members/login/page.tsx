@@ -33,7 +33,7 @@ export default async function MemberLoginPage({ searchParams }: { searchParams: 
       {error && <Notice tone="error">{error}</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
 
-      <form method="post" action="/members/auth/login" className="space-y-4">
+      <form method="post" action="/api/members/auth/login" className="space-y-4">
         <input type="hidden" name={CSRF_FIELD} value={token} />
         <div>
           <label htmlFor="phone" className="label-dark">

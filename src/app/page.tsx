@@ -14,11 +14,12 @@ export default async function HomePage() {
       <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-5 py-10 sm:py-16">
         <Wordmark className="rise" />
         <h1 className="rise rise-2 mt-5 font-display text-[clamp(2.25rem,8vw,3.75rem)] font-semibold leading-[1.02] tracking-tight">
-          Pick a table. Press start. <span className="block text-brass-300">Pay by the minute.</span>
+          Pick a table. Press start. <span className="block text-brass-300">Light on, pay by the minute.</span>
         </h1>
         <p className="rise rise-2 mt-4 max-w-xl text-base leading-relaxed text-chalk-dim sm:text-lg">
-          Members play from prepaid credit. The timer runs on the server, the bill is worked out when the game stops,
-          and a game ends by itself when the credit runs out.
+          Members play from prepaid credit. Starting switches the table light on; stopping switches it off. The timer
+          runs on the server, the bill is worked out per minute when the game stops — cafe orders and tournaments
+          included.
         </p>
 
         <TableHero className="rise rise-3 mt-8 w-full drop-shadow-[0_28px_34px_rgba(0,0,0,0.55)]" />
@@ -31,7 +32,7 @@ export default async function HomePage() {
             <span>
               <span className="eyebrow text-brass-300">Members</span>
               <span className="mt-1 block font-display text-2xl font-semibold">Start a game</span>
-              <span className="mt-1 block text-sm text-chalk-dim">Log in, check your credit, pick a free table.</span>
+              <span className="mt-1 block text-sm text-chalk-dim">Log in, check your credit, pick a free table — light comes on.</span>
             </span>
             <Icon name="chevron-right" className="h-6 w-6 flex-none text-brass-300 transition group-hover:translate-x-1" />
           </Link>
@@ -42,15 +43,16 @@ export default async function HomePage() {
             <span>
               <span className="eyebrow text-brass-300">Owner</span>
               <span className="mt-1 block font-display text-2xl font-semibold">Open the dashboard</span>
-              <span className="mt-1 block text-sm text-chalk-dim">Live tables, members, revenue, bills and logs.</span>
+              <span className="mt-1 block text-sm text-chalk-dim">Live tables &amp; lights, cafe, tournaments, revenue and bills.</span>
             </span>
             <Icon name="chevron-right" className="h-6 w-6 flex-none text-brass-300 transition group-hover:translate-x-1" />
           </Link>
         </div>
 
         <p className="mt-6 text-sm text-chalk-dim">
-          {formatPaiseShort(club.hourlyRatePaise)} per hour · billed per started minute · minimum balance{" "}
-          {formatPaiseShort(club.minBalancePaise)} to start
+          {formatPaiseShort(club.ratePerMinPaise)}/min for {club.basePlayers} players
+          {club.extraPlayerChargeEnabled ? ` · +${formatPaiseShort(club.extraPlayerRatePerMinPaise)}/min per extra player` : ""} ·
+          billed per started minute · minimum balance {formatPaiseShort(club.minBalancePaise)} to start
         </p>
       </main>
     </div>

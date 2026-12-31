@@ -74,8 +74,8 @@ export default async function OwnerBillsPage({
                     <span className="font-normal text-ink-soft"> · {bill.tableName}</span>
                   </p>
                   <p className="mt-0.5 text-sm text-ink-soft">
-                    {formatDateTime(bill.startedAt)} to {formatTime(bill.endedAt)} · {formatMinutes(bill.billedMinutes)} at{" "}
-                    {formatPaiseShort(bill.ratePaisePerHour)}/hour
+                    {formatDateTime(bill.startedAt)} to {formatTime(bill.endedAt)} · {formatMinutes(bill.billedMinutes)} · {bill.playerCount}{" "}
+                    {bill.playerCount === 1 ? "player" : "players"} at {formatPaiseShort(bill.effectiveRatePerMinPaise)}/min
                   </p>
                   <p className={`mt-0.5 text-xs ${bill.stopReason === "credit_exhausted" ? "font-semibold text-brass-700" : "text-ink-soft"}`}>
                     {STOP_LABELS[bill.stopReason]} · {formatPhone(bill.memberPhone)}

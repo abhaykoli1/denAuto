@@ -64,7 +64,11 @@ export default async function MemberBillPage({
           <Row label="Started" value={formatTime(bill.startedAt)} />
           <Row label="Ended" value={formatTime(bill.endedAt)} />
           <Row label="Time billed" value={formatMinutes(bill.billedMinutes)} />
-          <Row label="Rate" value={`${formatPaise(bill.ratePaisePerHour)} per hour`} />
+          <Row label="Players" value={String(bill.playerCount)} />
+          <Row label="Rate" value={`${formatPaise(bill.ratePerMinPaise)} base/min${bill.effectiveRatePerMinPaise !== bill.ratePerMinPaise ? ` · ended at ${formatPaise(bill.effectiveRatePerMinPaise)}/min` : ""}`} />
+          {bill.breakdown && bill.breakdown.length > 0 && bill.breakdown.map((row, i) => (
+            <Row key={i} label={`Breakdown ${i + 1}`} value={`${formatMinutes(row.minutes)} × ${formatPaise(row.ratePerMinPaise)} = ${formatPaise(row.amountPaise)}`} />
+          ))}
         </dl>
 
         <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-3">

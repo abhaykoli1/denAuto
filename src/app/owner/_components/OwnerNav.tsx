@@ -7,6 +7,8 @@ import { Icon, type IconName } from "@/components/Icon";
 const ITEMS: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/owner", label: "Live", icon: "tables" },
   { href: "/owner/members", label: "Members", icon: "users" },
+  { href: "/owner/cafe", label: "Cafe", icon: "cup" },
+  { href: "/owner/tournaments", label: "Tournaments", icon: "trophy" },
   { href: "/owner/bills", label: "Bills", icon: "receipt" },
   { href: "/owner/logs", label: "Activity", icon: "activity" },
   { href: "/owner/settings", label: "Settings", icon: "settings" },

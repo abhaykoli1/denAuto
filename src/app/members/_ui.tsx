@@ -24,7 +24,15 @@ const ERRORS: Record<string, string> = {
   table_busy: "That table was just taken. Please pick another one.",
   table_unavailable: "That table is not available right now.",
   member_busy: "You already have a game running.",
+  invalid_players: "That player count is not allowed on this table.",
   no_game: "You have no game running.",
+  empty_order: "Pick at least one cafe item first.",
+  invalid_item: "Some cafe items could not be read. Please try again.",
+  item_unavailable: "One of those cafe items is no longer available.",
+  registration_closed: "Registration is closed for this tournament.",
+  tournament_full: "This tournament is full.",
+  not_found: "That was not found.",
+  not_registered: "You are not registered for this tournament.",
   wrong_password: "Your current password is not right.",
   server: "Something went wrong on our side. Please try again.",
 };
@@ -33,6 +41,9 @@ const NOTICES: Record<string, string> = {
   welcome: "Your account is ready. Pay the owner to add credit, then pick a table.",
   logged_out: "You have been logged out.",
   password_changed: "Your password has been changed. Other devices have been logged out.",
+  order_placed: "Cafe order placed. Watch its status below.",
+  registered: "You are in. Good luck in the tournament!",
+  withdrawn: "You withdrew. Any entry fee was refunded to your credit.",
 };
 
 export function errorMessage(code: string | undefined): string | null {
@@ -96,7 +107,7 @@ export function MemberShell({
 }: {
   name: string;
   csrf: string;
-  active: "tables" | "history" | "account";
+  active: "tables" | "cafe" | "tournaments" | "history" | "account";
   children: ReactNode;
 }) {
   const firstName = name.split(" ")[0];
@@ -107,7 +118,7 @@ export function MemberShell({
           <Wordmark />
           <p className="mt-0.5 truncate text-sm text-chalk-dim">Hi, {firstName}</p>
         </div>
-        <form method="post" action="/members/auth/logout">
+        <form method="post" action="/api/members/auth/logout">
           <input type="hidden" name={CSRF_FIELD} value={csrf} />
           <button type="submit" className="btn btn-outline-dark btn-sm">
             <Icon name="logout" className="h-4 w-4" />
@@ -122,9 +133,11 @@ export function MemberShell({
         aria-label="Members"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-felt-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3">
+        <div className="mx-auto grid max-w-md grid-cols-5">
           <NavItem href="/members" icon="tables" label="Tables" active={active === "tables"} />
-          <NavItem href="/members/history" icon="receipt" label="Bills & top-ups" active={active === "history"} />
+          <NavItem href="/members/cafe" icon="cup" label="Cafe" active={active === "cafe"} />
+          <NavItem href="/members/tournaments" icon="trophy" label="Tourney" active={active === "tournaments"} />
+          <NavItem href="/members/history" icon="receipt" label="Bills" active={active === "history"} />
           <NavItem href="/members/account" icon="user" label="Account" active={active === "account"} />
         </div>
       </nav>

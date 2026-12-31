@@ -1,190 +1,129 @@
-# Snooker Club — automated table billing
+# Rowdy's Den — Table Billing, Café & Tournaments
 
-A self-service billing system for a snooker club that runs without staff.
-Members keep prepaid credit, pick a free table and press **Start**; the timer
-runs on the server; **Stop** works out the bill per minute, deducts it and
-saves it. If the credit runs out, the server ends the game by itself.
+Self-service table billing for a pool/snooker café: members preload credit,
+start a game at a table, and are charged **per started minute** by the server
+until they stop (or their credit runs out). The club also runs a café menu
+members can order from their credit, and knockout/league tournaments with
+entry fees and prizes — all in the same prepaid wallet.
 
-- **Members app** — `/members` (phone-first, server-rendered pages and plain HTML forms)
-- **Owner dashboard** — `/owner` (live tables, members, revenue, bills, activity, settings)
+**Stack:** Next.js 16 (frontend, server-rendered) · FastAPI (Python backend) ·
+MongoDB (database). The Next.js app proxies `/api/*` to FastAPI, so the
+browser only ever talks to one origin.
 
-## Stack
+## Features
 
-| Requested | Built with | Why |
-| --- | --- | --- |
-| Next.js frontend | Next.js 16 (App Router) | as requested |
-| Python FastAPI backend | Next.js route handlers + a TypeScript service layer (`src/lib/services`) | the hosting environment runs one Next.js process |
-| MongoDB | PostgreSQL via Drizzle ORM | the hosting environment provides PostgreSQL |
-| Jinja templates at `/members` | Server-rendered React pages + plain `<form method="post">` at `/members` | same model: HTML rendered on the server, forms posted back. Every action works without JavaScript; a small script only makes the timer tick and refreshes balances |
+- **Per-minute billing, precisely.** Money is integer paise end to end. Every
+  started minute counts (minimum 1). The rate is locked at game start, and a
+  game auto-stops at the exact moment the member's credit can no longer pay
+  for the next minute — a bill can never exceed the balance.
+- **Per-table rates with optional extra-player charges.** Default club pricing:
+  **₹5/minute for 2 players, +₹1/minute for each additional player**
+  (3 players = ₹6/min, 4 = ₹7/min…). Each table can override its base rate,
+  its extra-player rate, whether the extra-player charge applies at all, its
+  base/max player counts. Rates are managed from the owner Settings page.
+  Players can be added/removed mid-game; the bill is computed per minute from
+  the rate segments, so each minute is charged at the rate active when it
+  started.
+- **Automatic table lights.** Lights switch **ON when a game or tournament
+  match starts** and **OFF when it ends** (member stop, owner stop, or credit
+  auto-stop) — with an optional configurable off-delay. Owners can also toggle
+  a table light manually (held for a configurable number of minutes).
+  `LIGHT_PROVIDER` selects `mock` (record only), `http` (POST to your relay /
+  smart-switch bridge), or `off`. Every light event is logged.
+- **Café ordering.** Members order food & drinks from the cafe tab, paid from
+  credit; owners manage the menu and work an order queue (placed → preparing →
+  served, or cancel with automatic refund).
+- **Tournaments.** Owners create knockout (seeded bracket with byes) or league
+  (round-robin, 3-point standings) tournaments with entry fees and prizes.
+  Members register/withdraw from credit; matches are played on real tables
+  (billable per minute or free, owner's choice) with the lights automation;
+  the prize is credited to the champion exactly once.
+- Prepaid credit with idempotent top-ups from the owner panel, exactly-once
+  settlement, per-member and per-table "one running game" guarantees — all
+  enforced with atomic MongoDB updates so double-taps and retries can't
+  double-charge.
 
-The design maps one-to-one: the five collections are five tables
-(`members`, `tables`, `sessions`, `transactions`, `logs`), and MongoDB's
-partial unique indexes are PostgreSQL partial unique indexes.
+## Quick start
 
-## Setup
+### 1. Configure
 
-Requirements: Node.js 20+ and PostgreSQL 14+.
+Copy `.env.example` to `.env` and fill it in:
+
+```dotenv
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+MONGODB_DB=denauto
+SESSION_SECRET=<long random string>
+OWNER_USERNAME=owner
+OWNER_PASSWORD_HASH=<scrypt hash — see scripts/hash-password.mjs>
+API_BASE_URL=http://127.0.0.1:8000
+LIGHT_PROVIDER=mock
+```
+
+### 2. Backend (FastAPI + MongoDB)
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements.txt
+backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+# or: npm run api
+```
+
+On startup the API connects to MongoDB, creates indexes, and seeds the club
+settings, 6 tables ("Table 1"…"Table 6") and the default café menu if empty.
+If MongoDB is unreachable (or `USE_INMEMORY_DB=true`), it falls back to an
+in-memory database for that process — handy for demos/tests, **not**
+persistent. In production, `MONGODB_URI` must point at a reachable cluster.
+
+### 3. Frontend (Next.js)
 
 ```bash
 npm install
-cp .env.example .env            # then fill it in (see below)
-npx drizzle-kit push            # creates the tables (URL comes from drizzle.config.json)
-npm run build && npm start      # production   — or: npm run dev
+npm run build
+npm run start        # production
+# or: npm run dev    # development on :3000 proxying /api to FastAPI
 ```
 
-Fill in `.env`:
+### 4. First login
 
-1. `DATABASE_URL` — your PostgreSQL URL (put the same URL in `drizzle.config.json`).
-2. `SESSION_SECRET` — `openssl rand -hex 32`.
-3. `OWNER_USERNAME` and `OWNER_PASSWORD_HASH` — create the hash with
-   `node scripts/hash-password.mjs "your long owner password"`.
-4. Keep `ALLOW_EMBEDDING=false` in production.
+- **Owner:** `/owner/login` with `OWNER_USERNAME` / the password behind
+  `OWNER_PASSWORD_HASH` (generate one with `node scripts/hash-password.mjs`).
+- **Members:** register at `/members/register`, then ask the owner to add
+  credit from the owner panel (Members tab) before starting a game
+  (default minimum balance ₹50).
 
-On first start the app creates six tables ("Table 1" … "Table 6"), an hourly
-rate of ₹200 and a minimum balance of ₹50. Change all of it under
-**Owner → Settings**.
+## Configuration reference
 
-Before using version control, add `.env` to `.gitignore`.
-
-### First run, end to end
-
-1. Open `/members/register` and create a member.
-2. Open `/owner`, sign in, go to **Members → Add credit**.
-3. Back in the members app: pick a table, press **Start**, later **Stop**.
-4. The bill appears for the member and under **Owner → Bills**.
-
-## Billing rules
-
-All money is integer **paise** — in the database, in the code and over the API.
-Rupee text is parsed and printed only in `src/lib/money.ts`, never through
-floating point.
-
-- Billed **per minute**; every started minute counts; minimum one minute.
-- Price of *N* minutes = *N* × hourly rate ÷ 60, rounded half-up to a whole
-  paisa — so 60 minutes cost exactly the hourly rate.
-- The hourly rate is **locked when the game starts**; changing the rate only
-  affects later games.
-- To start, a member needs the **minimum balance** (and at least one minute's worth).
-- A bill can **never exceed the credit**. The last affordable minute fixes the
-  exact moment the game must end; bills are clamped to that moment.
-
-The rules live in `src/lib/billing.ts` (pure functions).
-
-### Auto-stop without a browser
-
-`src/instrumentation.ts` starts a background job when the server boots
-(`src/lib/jobs.ts`). Every 5 seconds it ends games whose credit has run out.
-Each game is closed at its exact run-out time, not at the time the job
-noticed, so a server restart or outage never over-charges. Pages also settle
-overdue games before showing data.
-
-On serverless hosts (no long-running process) set `CRON_SECRET` and let a
-scheduler call `POST /api/cron/sweep` with `Authorization: Bearer <secret>`.
-
-### Never charged twice
-
-Stopping a game (`settleGame` in `src/lib/services/games.ts`) runs in one
-database transaction: lock the member row, lock the game row, re-check that it
-is still running, then write the bill, the new balance and the ledger entry
-together. Any second Stop — double tap, owner and member at once, the
-auto-stop racing a manual stop — finds the game already completed and charges
-nothing. Behind that, the database enforces:
-
-| Rule | Enforced by |
+| Variable | Purpose |
 | --- | --- |
-| One running game per member | unique index `sessions_one_running_per_member` (where status = 'running') |
-| One running game per table | unique index `sessions_one_running_per_table` (where status = 'running') |
-| One charge per game | unique index `transactions_one_charge_per_session` (where type = 'charge') |
-| A top-up request applied once | unique index on `transactions.idempotency_key` |
-| Balance never negative | check constraint `members_credit_non_negative` |
+| `MONGODB_URI` / `MONGODB_DB` | MongoDB connection (db default `denauto`) |
+| `USE_INMEMORY_DB=true` | Force the in-memory fallback (dev/tests) |
+| `SESSION_SECRET` | Signs auth sessions & CSRF tokens (required in production) |
+| `API_BASE_URL` | Where the Next.js server reaches FastAPI (default `http://127.0.0.1:8000`) |
+| `OWNER_USERNAME`, `OWNER_PASSWORD_HASH` (or `OWNER_PASSWORD`) | Owner login |
+| `COOKIE_SECURE=true` | Set behind HTTPS in production |
+| `LIGHT_PROVIDER=mock\|http\|off` | Lights integration (`http` POSTs `{"device","on","table","tableId"}` to `LIGHT_RELAY_BASE_URL`, optional `LIGHT_API_KEY` header) |
+| `CRON_SECRET` | Guards `POST /api/internal/sweep` for external cron jobs |
 
-## Security
-
-- **Passwords** — scrypt (N=2¹⁵, r=8, p=3) with a random salt per password; the
-  owner password can be stored as a hash too.
-- **Sessions** — random 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie,
-  `Secure` with the `__Host-` prefix over HTTPS. Only a SHA-256 hash of the
-  token is stored; logging out deletes it server-side.
-- **CSRF** — every form and every dashboard API call carries a signed token
-  bound to the browser and the login session; requests must also come from the
-  app's own origin (`src/lib/security/csrf.ts`, `src/proxy.ts`).
-- **Login throttling** — stored in the database, per 15 minutes: members 5
-  attempts per account and 30 per address; owner 5 per address and 20 in
-  total. Registrations are limited to 10 per address per hour.
-- **Secrets** — only in environment variables (`.env`), never in source.
-- **Authorisation** — members only ever see their own balance, games and
-  bills; other players' names never reach the members app.
-- **Forgotten passwords** — the owner can issue a one-time temporary password
-  (Members → key button); the member replaces it under Account.
-- **Headers** — `nosniff`, referrer policy, HSTS over HTTPS, and
-  `frame-ancestors 'none'` unless `ALLOW_EMBEDDING=true`.
+Club settings (rates, light timings, minimum balance) live in the database and
+are edited from the owner Settings page — no redeploys needed. Defaults:
+base ₹5/min, extra player ₹1/min (enabled), 2 base players, max 6,
+minimum balance ₹50, light off-delay 0s, manual light hold 15 min.
 
 ## Tests
 
 ```bash
-npx vitest run
+npm test                                   # TS units (billing, money, security)
+USE_INMEMORY_DB=true backend/.venv/bin/python -m pytest backend/tests/ -q
 ```
 
-- `tests/billing.test.ts` — per-minute pricing, rounding, minimum balance,
-  auto-stop moment, bills clamped to credit, top-up limits (incl. 5,000 random games).
-- `tests/money.test.ts` — rupees ⇄ paise parsing and formatting, input validation.
-- `tests/security.test.ts` — password hashing (incl. the owner-hash script),
-  CSRF token signing and origin checks, cookie policy.
-- `tests/integration/billing-flow.test.ts` — against a real PostgreSQL
-  (`DATABASE_URL`): eight simultaneous Stops charge once, six simultaneous
-  Starts give the table to one member, auto-stop at the exact run-out moment,
-  top-up extends a running game, idempotent top-ups, database guards. The
-  tests create their own members and tables and delete them afterwards; they
-  are skipped when `DATABASE_URL` is not set.
+## Layout
 
-## Folder structure
-
-```
-src/
-  app/
-    page.tsx                     landing page
-    members/                     MEMBERS APP
-      page.tsx                     credit, free tables, running game
-      login/ register/             sign-in and sign-up pages
-      history/  bills/[id]/        past bills, top-ups, receipt
-      account/                     change password
-      auth/*/route.ts              form handlers: login, register, logout, password
-      game/*/route.ts              form handlers: start, stop
-      LiveGame.tsx                 live timer (displays the server clock)
-    owner/                       OWNER DASHBOARD
-      login/  auth/*/route.ts      sign-in page and handlers
-      (panel)/                     live tables, members, bills, logs, settings
-      _components/                 live board, add-credit dialog, settings forms
-    api/
-      owner/*/route.ts             dashboard API (session + CSRF protected)
-      cron/sweep/route.ts          optional external trigger for auto-stop
-      health/route.ts
-  db/
-    schema.ts                    tables, unique indexes, check constraints
-    index.ts  errors.ts
-  lib/
-    billing.ts                   billing rules (pure, unit-tested)
-    money.ts  format.ts  validation.ts  config.ts
-    services/                    games, credit, members, settings, reports, logs
-    security/                    password, sessions, cookies, csrf, rate-limit, auth
-    jobs.ts                      background auto-stop job
-  instrumentation.ts             starts the job at server boot
-  proxy.ts                       CSRF seed cookie + security headers
-tests/                           unit and integration tests
-scripts/hash-password.mjs        creates OWNER_PASSWORD_HASH
-```
-
-## Environment variables
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | yes | PostgreSQL connection string |
-| `SESSION_SECRET` | yes | signs CSRF tokens (32+ characters) |
-| `OWNER_USERNAME` | yes | owner sign-in name |
-| `OWNER_PASSWORD_HASH` or `OWNER_PASSWORD` | yes | owner password (hash preferred) |
-| `ALLOW_EMBEDDING` | no | `true` only for framed preview panes; default refuses framing |
-| `COOKIE_SECURE` | no | force `Secure` cookies when the proxy hides HTTPS |
-| `NEXT_PUBLIC_CLUB_NAME` | no | club name in the header (build time) |
-| `NEXT_PUBLIC_CLUB_TIMEZONE` | no | defaults to `Asia/Kolkata` (build time) |
-| `CRON_SECRET` | no | enables `POST /api/cron/sweep` |
-# denAuto
+- `backend/app/` — FastAPI app: `routers/` (HTTP), `services/` (games, café,
+  tournaments, lights, credits, reports), `billing.py` (pure per-minute
+  segment billing), `db.py` (Motor + indexes), `security.py`.
+- `src/app/` — Next.js pages: landing, `/members/*` (tables, café,
+  tournaments, bills, account), `/owner/*` (live board, members, café,
+  tournaments, bills, activity, settings).
+- `src/lib/` — server-side FastAPI client and read-models, the TS mirror of
+  the billing math (`billing.ts`, keep in sync with `backend/app/billing.py`),
+  auth helpers, formatting.

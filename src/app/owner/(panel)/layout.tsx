@@ -23,7 +23,7 @@ export default async function OwnerPanelLayout({ children }: { children: ReactNo
             </span>
           </div>
           <OwnerNav variant="top" />
-          <form method="post" action="/owner/auth/logout" className="flex-none">
+          <form method="post" action="/api/owner/auth/logout" className="flex-none">
             <input type="hidden" name={CSRF_FIELD} value={token} />
             <button type="submit" className="btn btn-outline-dark btn-sm" aria-label="Sign out">
               <Icon name="logout" className="h-4 w-4" />
