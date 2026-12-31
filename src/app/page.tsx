@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { TableHero, Wordmark } from "@/components/SnookerArt";
+import { formatPaiseShort } from "@/lib/money";
+import { getSettings } from "@/lib/services/settings";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const club = await getSettings();
+
+  return (
+    <div className="room-table min-h-dvh">
+      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-5 py-10 sm:py-16">
+        <Wordmark className="rise" />
+        <h1 className="rise rise-2 mt-5 font-display text-[clamp(2.25rem,8vw,3.75rem)] font-semibold leading-[1.02] tracking-tight">
+          Pick a table. Press start. <span className="block text-brass-300">Pay by the minute.</span>
+        </h1>
+        <p className="rise rise-2 mt-4 max-w-xl text-base leading-relaxed text-chalk-dim sm:text-lg">
+          Members play from prepaid credit. The timer runs on the server, the bill is worked out when the game stops,
+          and a game ends by itself when the credit runs out.
+        </p>
+
+        <TableHero className="rise rise-3 mt-8 w-full drop-shadow-[0_28px_34px_rgba(0,0,0,0.55)]" />
+
+        <div className="rise rise-4 mt-8 grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/members"
+            className="card-dark group flex items-center justify-between gap-4 p-5 transition hover:border-brass-400/50"
+          >
+            <span>
+              <span className="eyebrow text-brass-300">Members</span>
+              <span className="mt-1 block font-display text-2xl font-semibold">Start a game</span>
+              <span className="mt-1 block text-sm text-chalk-dim">Log in, check your credit, pick a free table.</span>
+            </span>
+            <Icon name="chevron-right" className="h-6 w-6 flex-none text-brass-300 transition group-hover:translate-x-1" />
+          </Link>
+          <Link
+            href="/owner"
+            className="card-dark group flex items-center justify-between gap-4 p-5 transition hover:border-brass-400/50"
+          >
+            <span>
+              <span className="eyebrow text-brass-300">Owner</span>
+              <span className="mt-1 block font-display text-2xl font-semibold">Open the dashboard</span>
+              <span className="mt-1 block text-sm text-chalk-dim">Live tables, members, revenue, bills and logs.</span>
+            </span>
+            <Icon name="chevron-right" className="h-6 w-6 flex-none text-brass-300 transition group-hover:translate-x-1" />
+          </Link>
+        </div>
+
+        <p className="mt-6 text-sm text-chalk-dim">
+          {formatPaiseShort(club.hourlyRatePaise)} per hour · billed per started minute · minimum balance{" "}
+          {formatPaiseShort(club.minBalancePaise)} to start
+        </p>
+      </main>
+    </div>
+  );
+}
