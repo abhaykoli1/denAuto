@@ -40,7 +40,7 @@ export default async function MemberAccountPage({ searchParams }: { searchParams
           If the owner gave you a temporary password, replace it here. Your other devices will be logged out.
         </p>
 
-        <form method="post" action="/members/auth/password" className="mt-4 space-y-4">
+        <form method="post" action="/api/members/auth/password" className="mt-4 space-y-4">
           <input type="hidden" name={CSRF_FIELD} value={token} />
           <div>
             <label htmlFor="current" className="label-dark">

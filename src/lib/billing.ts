@@ -1,29 +1,26 @@
 /**
  * Billing rules — pure functions, integer paise only, no I/O.
+ * (Mirror of backend/app/billing.py — keep the two in sync.)
  *
- * 1. A game is billed per minute. Every started minute counts and the
- *    minimum is one minute.
- * 2. N minutes cost N × hourlyRate ÷ 60, rounded half-up to a whole paisa,
- *    so 60 minutes always cost exactly the hourly rate.
- * 3. A game can never cost more than the member's credit. The last minute
- *    the member can afford fixes the exact moment the game must end
- *    (`autoStopAtMs`). Bills are clamped to that moment, so it does not
- *    matter how late the stop is noticed (closed browser, server restart…).
+ * Per-minute pricing:
+ * - Base rate per minute for up to `basePlayers` players (default 2 at ₹5/min).
+ * - Each extra player adds `extraPlayerRatePerMinPaise` (default ₹1/min) when
+ *   the extra-player charge is enabled for the table.
+ * - A game stores rate *segments*; changing the player count starts a new
+ *   segment. Minute k bills at the segment rate active at that minute's start.
+ * - Every started minute counts (min 1). A bill never exceeds the member's
+ *   credit; the last affordable minute fixes the exact auto-stop moment.
  */
 
 export const LIMITS = {
-  /** ₹1 per hour */
-  minHourlyRatePaise: 100,
-  /** ₹10,000 per hour */
-  maxHourlyRatePaise: 1_000_000,
-  /** ₹10,000 */
+  minRatePerMinPaise: 1,
+  maxRatePerMinPaise: 100_000,
+  maxExtraPlayerRatePaise: 100_000,
   maxMinBalancePaise: 1_000_000,
-  /** ₹1 */
   minTopUpPaise: 100,
-  /** ₹1,00,000 in one top-up */
   maxTopUpPaise: 10_000_000,
-  /** ₹10,00,000 held by one member */
   maxBalancePaise: 100_000_000,
+  maxPlayersCap: 20,
 } as const;
 
 function assertInteger(value: number, name: string, min: number): void {
@@ -32,112 +29,150 @@ function assertInteger(value: number, name: string, min: number): void {
   }
 }
 
-/** Integer division for non-negative integers — no floating point involved. */
-function intDiv(numerator: number, denominator: number): number {
-  return (numerator - (numerator % denominator)) / denominator;
-}
-
-/** Minutes billed for an elapsed time: every started minute counts, minimum one. */
 export function billableMinutes(elapsedSeconds: number): number {
   assertInteger(elapsedSeconds, "elapsedSeconds", 0);
-  return Math.max(1, intDiv(elapsedSeconds + 59, 60));
+  return Math.max(1, Math.floor((elapsedSeconds + 59) / 60));
 }
 
-/** Price in paise of `minutes` at `hourlyRatePaise`, rounded half-up to a whole paisa. */
-export function costForMinutes(minutes: number, hourlyRatePaise: number): number {
+export interface PricingInput {
+  baseRatePerMinPaise: number;
+  extraPlayerRatePerMinPaise?: number;
+  extraPlayerChargeEnabled?: boolean;
+  basePlayers?: number;
+}
+
+export function effectiveRatePerMin(pricing: PricingInput, playerCount: number): number {
+  assertInteger(pricing.baseRatePerMinPaise, "baseRatePerMinPaise", 1);
+  assertInteger(playerCount, "playerCount", 1);
+  if (pricing.extraPlayerChargeEnabled === false) return pricing.baseRatePerMinPaise;
+  const extra = Math.max(0, playerCount - (pricing.basePlayers ?? 2));
+  return pricing.baseRatePerMinPaise + extra * (pricing.extraPlayerRatePerMinPaise ?? 0);
+}
+
+export function costForMinutes(minutes: number, ratePerMinPaise: number): number {
   assertInteger(minutes, "minutes", 0);
-  assertInteger(hourlyRatePaise, "hourlyRatePaise", 1);
-  const scaled = minutes * hourlyRatePaise + 30;
-  if (!Number.isSafeInteger(scaled)) {
-    throw new RangeError("minutes × hourlyRatePaise is too large");
-  }
-  return intDiv(scaled, 60);
+  assertInteger(ratePerMinPaise, "ratePerMinPaise", 1);
+  return minutes * ratePerMinPaise;
 }
 
-/**
- * The largest whole number of minutes whose price does not exceed the credit.
- *
- *   cost(m) <= credit
- *   ⇔ floor((m·rate + 30) / 60) <= credit
- *   ⇔ m·rate + 30 < 60·(credit + 1)
- *   ⇔ m <= floor((60·credit + 29) / rate)
- */
-export function maxAffordableMinutes(creditPaise: number, hourlyRatePaise: number): number {
+export function maxAffordableMinutes(creditPaise: number, ratePerMinPaise: number): number {
   assertInteger(creditPaise, "creditPaise", 0);
-  assertInteger(hourlyRatePaise, "hourlyRatePaise", 1);
-  return intDiv(60 * creditPaise + 29, hourlyRatePaise);
+  assertInteger(ratePerMinPaise, "ratePerMinPaise", 1);
+  return Math.floor(creditPaise / ratePerMinPaise);
 }
 
-/** The instant (epoch ms) a running game must end because the credit is used up. */
-export function autoStopAtMs(startedAtMs: number, creditPaise: number, hourlyRatePaise: number): number {
-  return startedAtMs + maxAffordableMinutes(creditPaise, hourlyRatePaise) * 60_000;
+export function requiredBalanceToStart(minBalancePaise: number, ratePerMinPaise: number): number {
+  assertInteger(minBalancePaise, "minBalancePaise", 0);
+  return Math.max(minBalancePaise, ratePerMinPaise, 1);
 }
 
-export interface BillInput {
+export function canStartGame(creditPaise: number, minBalancePaise: number, ratePerMinPaise: number): boolean {
+  assertInteger(creditPaise, "creditPaise", 0);
+  return creditPaise >= requiredBalanceToStart(minBalancePaise, ratePerMinPaise);
+}
+
+export interface RateSegment {
+  fromAtMs: number;
+  playerCount: number;
+  ratePerMinPaise: number;
+}
+
+export function rateForMinute(segments: RateSegment[], startedAtMs: number, minuteIndex: number): number {
+  const minuteStart = startedAtMs + minuteIndex * 60_000;
+  let rate = segments[0]?.ratePerMinPaise ?? 0;
+  for (const seg of segments) {
+    if (seg.fromAtMs <= minuteStart) rate = seg.ratePerMinPaise;
+    else break;
+  }
+  return rate;
+}
+
+export function affordableMinutesSegments(segments: RateSegment[], creditPaise: number): number {
+  if (segments.length === 0 || segments.every((s) => s.ratePerMinPaise === 0)) return Number.MAX_SAFE_INTEGER;
+  let total = 0;
+  let n = 0;
+  for (;;) {
+    const r = rateForMinute(segments, segments[0].fromAtMs, n);
+    if (r <= 0) return Number.MAX_SAFE_INTEGER;
+    if (total + r > creditPaise) return n;
+    total += r;
+    n += 1;
+    if (n > 100_000) return n;
+  }
+}
+
+/** Epoch ms when credit (with segment rates from `startedAtMs`) runs out, or null if free. */
+export function autoStopAtSegmentsMs(segments: RateSegment[], startedAtMs: number, creditPaise: number): number | null {
+  if (segments.length === 0) return null;
+  let total = 0;
+  let n = 0;
+  for (;;) {
+    const r = rateForMinute(segments, startedAtMs, n);
+    if (r <= 0) return null;
+    if (total + r > creditPaise) return startedAtMs + n * 60_000;
+    total += r;
+    n += 1;
+    if (n > 100_000) return startedAtMs + n * 60_000;
+  }
+}
+
+export interface SegmentBillInput {
   startedAtMs: number;
-  /** Server time at which the stop is being processed. */
   nowMs: number;
-  /** The member's credit right now (top-ups during the game count). */
   creditPaise: number;
-  /** The rate locked in when the game started. */
-  hourlyRatePaise: number;
+  segments: RateSegment[];
+  billable?: boolean;
 }
 
 export interface Bill {
-  /** When the game counts as ended — never later than the auto-stop moment. */
   endedAtMs: number;
   elapsedSeconds: number;
   billedMinutes: number;
-  /** What is deducted. Never more than the member's credit. */
   amountPaise: number;
   balanceAfterPaise: number;
-  /** True when the game reached the auto-stop moment. */
   creditExhausted: boolean;
 }
 
-/** The bill for stopping a game now. */
-export function calculateBill({ startedAtMs, nowMs, creditPaise, hourlyRatePaise }: BillInput): Bill {
-  if (!Number.isFinite(startedAtMs) || !Number.isFinite(nowMs)) {
-    throw new RangeError("startedAtMs and nowMs must be finite numbers");
+export function calculateBill({ startedAtMs, nowMs, creditPaise, segments, billable = true }: SegmentBillInput): Bill {
+  if (!billable) {
+    const elapsed = Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+    return {
+      endedAtMs: nowMs,
+      elapsedSeconds: elapsed,
+      billedMinutes: billableMinutes(elapsed),
+      amountPaise: 0,
+      balanceAfterPaise: creditPaise,
+      creditExhausted: false,
+    };
   }
-  const deadlineMs = autoStopAtMs(startedAtMs, creditPaise, hourlyRatePaise);
-  const creditExhausted = nowMs >= deadlineMs;
-  const endedAtMs = Math.max(startedAtMs, Math.min(nowMs, deadlineMs));
+  const deadline = autoStopAtSegmentsMs(segments, startedAtMs, creditPaise);
+  const creditExhausted = deadline !== null && nowMs >= deadline;
+  const endedAtMs = Math.max(startedAtMs, deadline !== null ? Math.min(nowMs, deadline) : nowMs);
   const elapsedSeconds = Math.floor((endedAtMs - startedAtMs) / 1000);
-  const billedMinutes = billableMinutes(elapsedSeconds);
-  const amountPaise = Math.min(costForMinutes(billedMinutes, hourlyRatePaise), creditPaise);
-  return {
-    endedAtMs,
-    elapsedSeconds,
-    billedMinutes,
-    amountPaise,
-    balanceAfterPaise: creditPaise - amountPaise,
-    creditExhausted,
-  };
+  let billed = elapsedSeconds <= 0 ? 1 : billableMinutes(elapsedSeconds);
+  const affordable = affordableMinutesSegments(segments, creditPaise);
+  if (billed > affordable) billed = affordable;
+  let amount = 0;
+  for (let k = 0; k < billed; k++) amount += rateForMinute(segments, startedAtMs, k);
+  amount = Math.min(amount, creditPaise);
+  return { endedAtMs, elapsedSeconds, billedMinutes: billed, amountPaise: amount, balanceAfterPaise: creditPaise - amount, creditExhausted };
 }
 
-/** What stopping right now would cost — used for the on-screen running total. */
-export function chargeSoFar(elapsedSeconds: number, hourlyRatePaise: number, creditPaise: number): number {
+/** What stopping right now would cost (single fixed rate). */
+export function chargeSoFar(elapsedSeconds: number, ratePerMinPaise: number, creditPaise: number): number {
   const seconds = Math.max(0, Math.floor(elapsedSeconds));
-  return Math.min(costForMinutes(billableMinutes(seconds), hourlyRatePaise), creditPaise);
+  return Math.min(costForMinutes(billableMinutes(seconds), ratePerMinPaise), creditPaise);
 }
 
-/** Credit needed to start: the club minimum, and never less than one minute of play. */
-export function requiredBalanceToStart(minBalancePaise: number, hourlyRatePaise: number): number {
-  assertInteger(minBalancePaise, "minBalancePaise", 0);
-  return Math.max(minBalancePaise, costForMinutes(1, hourlyRatePaise), 1);
-}
-
-export function canStartGame(creditPaise: number, minBalancePaise: number, hourlyRatePaise: number): boolean {
-  assertInteger(creditPaise, "creditPaise", 0);
-  return creditPaise >= requiredBalanceToStart(minBalancePaise, hourlyRatePaise);
+/** What stopping right now would cost (rate segments). */
+export function chargeSoFarSegments(input: SegmentBillInput): number {
+  return calculateBill(input).amountPaise;
 }
 
 export type TopUpCheck =
   | { ok: true; balanceAfterPaise: number }
   | { ok: false; code: "invalid_amount" | "too_small" | "too_large" | "balance_limit" };
 
-/** Validates a credit top-up against the club limits. */
 export function checkTopUp(amountPaise: number, currentCreditPaise: number): TopUpCheck {
   if (!Number.isSafeInteger(amountPaise) || !Number.isSafeInteger(currentCreditPaise) || currentCreditPaise < 0) {
     return { ok: false, code: "invalid_amount" };
@@ -149,8 +184,12 @@ export function checkTopUp(amountPaise: number, currentCreditPaise: number): Top
   return { ok: true, balanceAfterPaise };
 }
 
-export function isValidHourlyRate(paise: number): boolean {
-  return Number.isSafeInteger(paise) && paise >= LIMITS.minHourlyRatePaise && paise <= LIMITS.maxHourlyRatePaise;
+export function isValidRatePerMin(paise: number): boolean {
+  return Number.isSafeInteger(paise) && paise >= LIMITS.minRatePerMinPaise && paise <= LIMITS.maxRatePerMinPaise;
+}
+
+export function isValidExtraRate(paise: number): boolean {
+  return Number.isSafeInteger(paise) && paise >= 0 && paise <= LIMITS.maxExtraPlayerRatePaise;
 }
 
 export function isValidMinBalance(paise: number): boolean {

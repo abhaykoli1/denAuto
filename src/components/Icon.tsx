@@ -9,6 +9,7 @@ export type IconName =
   | "settings"
   | "logout"
   | "plus"
+  | "minus"
   | "search"
   | "clock"
   | "wallet"
@@ -16,7 +17,10 @@ export type IconName =
   | "chevron-right"
   | "chevron-left"
   | "check"
-  | "x";
+  | "x"
+  | "cup"
+  | "trophy"
+  | "bulb";
 
 const PATHS: Record<IconName, ReactNode> = {
   tables: (
@@ -94,6 +98,25 @@ const PATHS: Record<IconName, ReactNode> = {
   "chevron-left": <path d="M15 6l-6 6 6 6" />,
   check: <path d="M5 12.500l4.5 4.500L19 7.5" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  minus: <path d="M5 12h14" />,
+  cup: (
+    <>
+      <path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+      <path d="M16 10.5h1.7a2.8 2.8 0 0 1 0 5.6H16M8 3.5c0 1 .9 1 .9 2M12 3.5c0 1 .9 1 .9 2" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 5H5.5a2.5 2.5 0 0 0 2.7 4.4M16 5h2.5a2.5 2.5 0 0 1-2.7 4.4M12 13v3M8.5 20h7M10 16h4l.6 4H9.4z" />
+    </>
+  ),
+  bulb: (
+    <>
+      <path d="M9.5 18h5M10.5 21h3" />
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.2 1.1 2.2h5c0-1 .5-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {

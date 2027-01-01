@@ -17,3 +17,12 @@ node_modules/
 
 # Logs
 *.log
+
+# Backend (Python)
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# TypeScript incremental info
+tsconfig.tsbuildinfo

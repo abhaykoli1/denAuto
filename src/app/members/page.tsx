@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Notice } from "@/components/Notice";
 import { PendingButton } from "@/components/PendingButton";
 import { MiniTable } from "@/components/SnookerArt";
-import { autoStopAtMs, maxAffordableMinutes, requiredBalanceToStart } from "@/lib/billing";
+import { effectiveRatePerMin, maxAffordableMinutes, requiredBalanceToStart } from "@/lib/billing";
 import { formatMinutes, formatTime } from "@/lib/format";
 import { formatPaise, formatPaiseShort } from "@/lib/money";
 import { csrfToken, requireMember } from "@/lib/security/auth";
@@ -21,8 +21,19 @@ export const metadata: Metadata = { title: "Tables" };
 
 const RECENT_BILL_WINDOW_MS = 15 * 60_000;
 
+function rateFor(pricing: { base_rate_per_min_paise: number; extra_player_rate_per_min_paise: number; extra_player_charge_enabled: boolean; base_players: number }, players: number): number {
+  return effectiveRatePerMin(
+    {
+      baseRatePerMinPaise: pricing.base_rate_per_min_paise,
+      extraPlayerRatePerMinPaise: pricing.extra_player_rate_per_min_paise,
+      extraPlayerChargeEnabled: pricing.extra_player_charge_enabled,
+      basePlayers: pricing.base_players,
+    },
+    players,
+  );
+}
+
 export default async function MembersHomePage({ searchParams }: { searchParams: SearchParams }) {
-  // Settle any game that has run out of credit before reading balances and tables.
   await sweepExpiredGames();
   const auth = await requireMember();
   const { member } = auth;
@@ -37,22 +48,26 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
     csrfToken(auth.csrfBinding),
   ]);
 
-  // Only table names and availability are rendered — never who is playing.
-  const openTables = tableList
-    .filter((table) => table.isActive || table.game)
-    .map((table) => ({ id: table.id, name: table.name, busy: table.game !== null }));
-  const freeCount = openTables.filter((table) => !table.busy).length;
+  // Only table names, availability, lights and rates are rendered — never who is playing.
+  const openTables = tableList.filter((table) => table.isActive || table.game);
+  const freeCount = openTables.filter((table) => !table.game).length;
 
-  const required = requiredBalanceToStart(club.minBalancePaise, club.hourlyRatePaise);
-  const canStart = member.creditPaise >= required;
-  const playMinutes = maxAffordableMinutes(member.creditPaise, club.hourlyRatePaise);
-  const rateLabel = `${formatPaiseShort(club.hourlyRatePaise)} per hour`;
+  const clubBaseRate = rateFor(
+    {
+      base_rate_per_min_paise: club.ratePerMinPaise,
+      extra_player_rate_per_min_paise: club.extraPlayerRatePerMinPaise,
+      extra_player_charge_enabled: club.extraPlayerChargeEnabled,
+      base_players: club.basePlayers,
+    },
+    club.basePlayers,
+  );
+  const playMinutes = maxAffordableMinutes(member.creditPaise, clubBaseRate);
+  const rateLabel = `${formatPaiseShort(club.ratePerMinPaise)}/min for ${club.basePlayers} players${
+    club.extraPlayerChargeEnabled ? `, +${formatPaiseShort(club.extraPlayerRatePerMinPaise)}/min per extra player` : ""
+  }`;
 
   const errorCode = one(params.e);
-  const error =
-    errorCode === "low_credit"
-      ? `You need at least ${formatPaise(required)} of credit to start a game.`
-      : errorMessage(errorCode);
+  const error = errorMessage(errorCode);
   const notice = noticeMessage(one(params.ok));
 
   const lastBill = lastBills.rows[0];
@@ -75,29 +90,40 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
         </div>
         <p className="mt-3 text-sm text-chalk-dim">
           {game
-            ? "A game is running. It is billed when it stops."
-            : canStart
-              ? `Enough for about ${formatMinutes(playMinutes)} at ${rateLabel}.`
-              : `You need at least ${formatPaise(required)} to start a game.`}
+            ? "A game is running. It is billed when it stops — and the table light is on."
+            : member.creditPaise >= club.minBalancePaise
+              ? `Enough for about ${formatMinutes(playMinutes)} at the club rate (${rateLabel}).`
+              : `You need at least ${formatPaise(club.minBalancePaise)} of credit to start a game.`}
         </p>
+        <div className="mt-3 flex gap-2">
+          <Link href="/members/cafe" className="btn btn-outline-dark btn-sm flex-1">
+            <Icon name="cup" className="h-4 w-4" /> Order from the cafe
+          </Link>
+          <Link href="/members/tournaments" className="btn btn-outline-dark btn-sm flex-1">
+            <Icon name="trophy" className="h-4 w-4" /> Tournaments
+          </Link>
+        </div>
       </section>
 
       {game ? (
         <LiveGame
           sessionId={game.sessionId}
           tableName={game.tableName}
-          startedAt={game.startedAt.toISOString()}
+          startedAt={game.startedAtIso}
           serverNow={new Date(nowMs).toISOString()}
-          autoStopAt={new Date(
-            autoStopAtMs(game.startedAt.getTime(), member.creditPaise, game.ratePaisePerHour),
-          ).toISOString()}
-          ratePaisePerHour={game.ratePaisePerHour}
+          autoStopAt={game.autoStopAt}
+          segments={game.segments}
+          ratePerMinPaise={game.ratePerMinPaise}
+          playerCount={game.playerCount}
+          maxPlayers={game.pricing?.max_players ?? club.maxPlayers}
           creditPaise={member.creditPaise}
+          kind={game.kind}
+          lightOn={game.lightOn}
           csrf={token}
         />
       ) : (
         <>
-          {!canStart && (
+          {member.creditPaise < club.minBalancePaise && (
             <Notice tone="warn">
               Pay the owner to top up your credit. Your new balance appears here by itself — no need to reload.
             </Notice>
@@ -136,29 +162,55 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
               <Notice tone="info">No tables are open right now. Please check back soon.</Notice>
             ) : (
               <ul className="grid grid-cols-2 gap-x-3 gap-y-5">
-                {openTables.map((table) => (
-                  <li key={table.id}>
-                    <MiniTable look={table.busy ? "dim" : "lit"}>
-                      <div className="flex aspect-[2/1] flex-col items-center justify-center px-2 text-center">
-                        <span className="font-display text-lg font-semibold leading-tight">{table.name}</span>
-                        <span className="eyebrow mt-1">{table.busy ? "In use" : "Free"}</span>
-                      </div>
-                    </MiniTable>
-                    {table.busy ? (
-                      <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-white/10 text-sm font-semibold text-chalk-dim">
-                        In use
-                      </p>
-                    ) : (
-                      <form method="post" action="/members/game/start" className="mt-2">
-                        <input type="hidden" name={CSRF_FIELD} value={token} />
-                        <input type="hidden" name="tableId" value={table.id} />
-                        <PendingButton className="btn btn-brass w-full" pendingLabel="Starting…" disabled={!canStart}>
-                          Start
-                        </PendingButton>
-                      </form>
-                    )}
-                  </li>
-                ))}
+                {openTables.map((table) => {
+                  const busy = table.game !== null;
+                  const baseRate = rateFor(table.pricing, table.pricing.base_players);
+                  const required = requiredBalanceToStart(club.minBalancePaise, baseRate);
+                  const canAfford = member.creditPaise >= required;
+                  const playerOptions = Array.from({ length: table.maxPlayers }, (_, i) => i + 1);
+                  return (
+                    <li key={table.id}>
+                      <MiniTable look={table.lightOn ? "lit" : busy ? "lit" : "dim"}>
+                        <div className="flex aspect-[2/1] flex-col items-center justify-center px-2 text-center">
+                          <span className="font-display text-lg font-semibold leading-tight">{table.name}</span>
+                          <span className="eyebrow mt-1">{busy ? "In use · light on" : table.lightOn ? "Light on" : "Free"}</span>
+                          {!busy && (
+                            <span className="mt-1 text-[0.7rem] font-semibold text-chalk/85">
+                              {formatPaiseShort(baseRate)}/min · {table.pricing.base_players} players
+                              {table.pricing.extra_player_charge_enabled && table.pricing.extra_player_rate_per_min_paise > 0
+                                ? ` · +${formatPaiseShort(table.pricing.extra_player_rate_per_min_paise)}/min extra`
+                                : ""}
+                            </span>
+                          )}
+                        </div>
+                      </MiniTable>
+                      {busy ? (
+                        <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-white/10 text-sm font-semibold text-chalk-dim">
+                          In use
+                        </p>
+                      ) : (
+                        <form method="post" action="/api/members/game/start" className="mt-2 space-y-1.5">
+                          <input type="hidden" name={CSRF_FIELD} value={token} />
+                          <input type="hidden" name="tableId" value={table.id} />
+                          <label className="block">
+                            <span className="sr-only">Players on {table.name}</span>
+                            <select name="playerCount" defaultValue={table.pricing.base_players} className="field-dark !min-h-11 text-sm" aria-label={`Players on ${table.name}`}>
+                              {playerOptions.map((n) => (
+                                <option key={n} value={n}>
+                                  {n} {n === 1 ? "player" : "players"} · {formatPaiseShort(rateFor(table.pricing, n))}/min
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <PendingButton className="btn btn-brass w-full" pendingLabel="Starting… (lights on)" disabled={!canAfford}>
+                            Start
+                          </PendingButton>
+                          {!canAfford && <p className="text-center text-[0.7rem] text-chalk-dim">Needs {formatPaise(required)} credit</p>}
+                        </form>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -168,8 +220,8 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
       )}
 
       <p className="px-1 text-xs leading-relaxed text-chalk-dim">
-        Billed per minute at {rateLabel}; every started minute counts. A game stops by itself when your credit runs
-        out.
+        Billed per minute ({rateLabel}); every started minute counts. Pressing Start switches the table light on;
+        stopping switches it off. A game also stops by itself when your credit runs out.
       </p>
     </MemberShell>
   );

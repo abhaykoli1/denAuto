@@ -1,0 +1,9 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+motor>=3.5,<4.0
+pymongo>=4.8,<5.0
+python-dotenv>=1.0,<2.0
+httpx>=0.27,<1.0
+# Fallback store used only when MongoDB is unreachable / USE_INMEMORY_DB=true
+mongomock-motor>=0.0.34
+python-multipart>=0.0.12

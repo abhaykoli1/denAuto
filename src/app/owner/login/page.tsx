@@ -64,7 +64,7 @@ export default async function OwnerLoginPage({
             </Notice>
           )}
 
-          <form method="post" action="/owner/auth/login" className="space-y-4">
+          <form method="post" action="/api/owner/auth/login" className="space-y-4">
             <input type="hidden" name={CSRF_FIELD} value={token} />
             <div>
               <label htmlFor="username" className="label-light">

@@ -32,7 +32,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
     >
       {error && <Notice tone="error">{error}</Notice>}
 
-      <form method="post" action="/members/auth/register" className="space-y-4">
+      <form method="post" action="/api/members/auth/register" className="space-y-4">
         <input type="hidden" name={CSRF_FIELD} value={token} />
         <div>
           <label htmlFor="name" className="label-dark">
