@@ -24,7 +24,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
       footer={
         <>
           Already a member?{" "}
-          <Link href="/members/login" className="font-semibold text-brass-300 underline-offset-4 hover:underline">
+          <Link href="/members/login" className="font-semibold text-brand-500 underline-offset-4 hover:underline">
             Log in
           </Link>
         </>
@@ -67,7 +67,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
             aria-describedby="phone-hint"
             className="field-dark"
           />
-          <p id="phone-hint" className="mt-1.5 text-xs text-chalk-dim">
+          <p id="phone-hint" className="mt-1.5 text-xs text-coffee-500">
             10 digits. You will log in with this number.
           </p>
         </div>
@@ -86,7 +86,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
             aria-describedby="password-hint"
             className="field-dark"
           />
-          <p id="password-hint" className="mt-1.5 text-xs text-chalk-dim">
+          <p id="password-hint" className="mt-1.5 text-xs text-coffee-500">
             At least {PASSWORD_MIN_LENGTH} characters.
           </p>
         </div>

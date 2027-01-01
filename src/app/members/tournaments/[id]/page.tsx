@@ -40,19 +40,19 @@ export default async function MemberTournamentDetailPage({
       {notice && <Notice tone="success">{notice}</Notice>}
 
       <div>
-        <p className="eyebrow text-brass-300">
+        <p className="eyebrow text-brand-500">
           {tournament.format === "knockout" ? "Knockout" : "League"} · {tournament.gameType}
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">{tournament.name}</h1>
-        <p className="mt-1 text-sm text-chalk-dim tabular-nums">
+        <p className="mt-1 text-sm text-coffee-500 tabular-nums">
           {tournament.status} · entry {tournament.entryFeePaise > 0 ? formatPaise(tournament.entryFeePaise) : "free"}
           {tournament.prizePaise > 0 ? ` · prize ${formatPaise(tournament.prizePaise)}` : ""} · {registeredCount}/{tournament.maxPlayers}{" "}
           entered
           {tournament.scheduledAt ? ` · starts ${formatDateTime(tournament.scheduledAt)}` : ""}
         </p>
-        {tournament.description && <p className="mt-2 text-sm text-chalk-dim">{tournament.description}</p>}
+        {tournament.description && <p className="mt-2 text-sm text-coffee-500">{tournament.description}</p>}
         {tournament.championMemberId && (
-          <p className="mt-3 rounded-xl border border-brass-400/40 bg-brass-500/15 px-3 py-2 text-sm font-semibold text-brass-200">
+          <p className="mt-3 rounded-xl border border-brand-500/40 bg-brand-500/10 px-3 py-2 text-sm font-semibold text-brand-600">
             🏆 Champion: {entries.find((e) => e.memberId === tournament.championMemberId)?.memberName ?? "—"}
             {tournament.prizePaid ? " · prize paid" : ""}
           </p>
@@ -93,7 +93,7 @@ export default async function MemberTournamentDetailPage({
           <div className="card-dark overflow-hidden">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-xs text-chalk-dim">
+                <tr className="border-b border-coffee-900/10 text-xs text-coffee-500">
                   <th className="px-4 py-2.5 font-semibold">#</th>
                   <th className="px-2 py-2.5 font-semibold">Player</th>
                   <th className="px-2 py-2.5 font-semibold">P</th>
@@ -104,13 +104,13 @@ export default async function MemberTournamentDetailPage({
               </thead>
               <tbody className="tabular-nums">
                 {standings.map((row, i) => (
-                  <tr key={row.memberId} className="border-b border-white/5 last:border-0">
+                  <tr key={row.memberId} className="border-b border-coffee-900/5 last:border-0">
                     <td className="px-4 py-2.5">{i + 1}</td>
                     <td className="px-2 py-2.5 font-semibold">{row.memberName}</td>
                     <td className="px-2 py-2.5">{row.played}</td>
                     <td className="px-2 py-2.5">{row.won}</td>
                     <td className="px-2 py-2.5">{row.lost}</td>
-                    <td className="px-4 py-2.5 text-right font-display font-semibold text-brass-300">{row.points}</td>
+                    <td className="px-4 py-2.5 text-right font-display font-semibold text-brand-500">{row.points}</td>
                   </tr>
                 ))}
               </tbody>
@@ -126,27 +126,27 @@ export default async function MemberTournamentDetailPage({
           </h2>
           {rounds.map(([roundName, roundMatches]) => (
             <div key={roundName}>
-              <h3 className="eyebrow mb-2 text-chalk-dim">{roundName}</h3>
+              <h3 className="eyebrow mb-2 text-coffee-500">{roundName}</h3>
               <ul className="space-y-2">
                 {roundMatches.map((m) => (
                   <li key={m.id} className="card-dark px-4 py-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-semibold">
-                        {m.player1Label} <span className="text-chalk-dim">vs</span> {m.player2Label}
+                        {m.player1Label} <span className="text-coffee-500">vs</span> {m.player2Label}
                       </p>
                       <span
                         className={`eyebrow flex-none rounded-full border px-2 py-0.5 ${
                           m.status === "running"
-                            ? "border-felt-300/40 text-felt-200"
+                            ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-700"
                             : m.status === "completed"
-                              ? "border-white/15 text-chalk-dim"
-                              : "border-white/10 text-chalk-dim"
+                              ? "border-coffee-900/15 text-coffee-500"
+                              : "border-coffee-900/10 text-coffee-500"
                         }`}
                       >
                         {m.status === "completed" ? "Done" : m.status === "running" ? "Live" : "Pending"}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-chalk-dim">
+                    <p className="mt-1 text-xs text-coffee-500">
                       {m.status === "completed" && m.winnerId
                         ? `Winner: ${m.winnerId === m.player1Id ? m.player1Label : m.player2Label}${m.score1 !== null && m.score2 !== null ? ` · ${m.score1}–${m.score2}` : ""}`
                         : m.status === "running"
@@ -166,19 +166,19 @@ export default async function MemberTournamentDetailPage({
           Entered players
         </h2>
         {entries.filter((e) => e.status === "registered").length === 0 ? (
-          <p className="card-dark p-5 text-sm text-chalk-dim">Nobody has entered yet — be the first.</p>
+          <p className="card-dark p-5 text-sm text-coffee-500">Nobody has entered yet — be the first.</p>
         ) : (
-          <ol className="card-dark divide-y divide-white/10 overflow-hidden">
+          <ol className="card-dark divide-y divide-coffee-900/10 overflow-hidden">
             {entries
               .filter((e) => e.status === "registered")
               .map((e) => (
                 <li key={e.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <span>
-                    {e.seed ? <span className="text-chalk-dim">#{e.seed} </span> : null}
+                    {e.seed ? <span className="text-coffee-500">#{e.seed} </span> : null}
                     <span className="font-semibold">{e.memberName}</span>
-                    {e.memberId === auth.member.id && <span className="text-brass-300"> (you)</span>}
+                    {e.memberId === auth.member.id && <span className="text-brand-500"> (you)</span>}
                   </span>
-                  <span className="text-xs text-chalk-dim">{formatDateTime(e.createdAt)}</span>
+                  <span className="text-xs text-coffee-500">{formatDateTime(e.createdAt)}</span>
                 </li>
               ))}
           </ol>

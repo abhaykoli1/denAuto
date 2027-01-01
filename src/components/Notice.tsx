@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 type Tone = "error" | "success" | "warn" | "info";
 
 const DARK: Record<Tone, string> = {
-  error: "border-cue-400/40 bg-cue-600/20 text-cue-300",
-  success: "border-felt-300/35 bg-felt-500/20 text-felt-100",
-  warn: "border-brass-400/40 bg-brass-500/15 text-brass-200",
-  info: "border-white/15 bg-white/5 text-chalk",
+  error: "border-cue-500/30 bg-cue-500/10 text-cue-700",
+  success: "border-emerald-600/25 bg-emerald-500/10 text-emerald-800",
+  warn: "border-brand-500/30 bg-brand-50 text-brand-700",
+  info: "border-coffee-900/10 bg-white text-coffee-900",
 };
 
 const LIGHT: Record<Tone, string> = {
