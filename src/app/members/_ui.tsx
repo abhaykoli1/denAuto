@@ -72,13 +72,13 @@ export function AuthShell({
       <Link href="/" className="self-start rounded-lg">
         <Wordmark />
       </Link>
-      <TableHero className="rise mt-6 w-full drop-shadow-[0_22px_26px_rgba(0,0,0,0.55)]" />
+      <TableHero className="rise mt-6 w-full drop-shadow-[0_22px_26px_rgba(120,72,20,0.28)]" />
       <div className="rise rise-2 mt-7">
         <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-pretty text-chalk-dim">{subtitle}</p>
+        <p className="mt-1 text-pretty text-coffee-500">{subtitle}</p>
       </div>
       <div className="rise rise-3 mt-5 space-y-4">{children}</div>
-      <div className="mt-6 text-center text-sm text-chalk-dim">{footer}</div>
+      <div className="mt-6 text-center text-sm text-coffee-500">{footer}</div>
     </main>
   );
 }
@@ -89,12 +89,12 @@ function NavItem({ href, icon, label, active }: { href: string; icon: IconName; 
       href={href}
       aria-current={active ? "page" : undefined}
       className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-full text-[0.65rem] font-semibold transition-colors duration-200 ${
-        active ? "text-brass-200" : "text-chalk-dim hover:text-chalk"
+        active ? "text-brand-600" : "text-coffee-500 hover:text-coffee-900"
       }`}
     >
       <span
         className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-200 ${
-          active ? "bg-brass-400/15 text-brass-300 shadow-[inset_0_1px_0_rgba(246,223,164,0.18)]" : ""
+          active ? "bg-brand-500/15 text-brand-500 shadow-[inset_0_1px_0_rgba(246,223,164,0.18)]" : ""
         }`}
       >
         <Icon name={icon} className="h-5 w-5" />
@@ -119,12 +119,12 @@ export function MemberShell({
   const firstName = name.split(" ")[0];
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/5 bg-felt-950/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-coffee-900/5 bg-cream-50/80 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
           <div className="min-w-0">
             <Wordmark />
-            <p className="mt-0.5 truncate text-sm text-chalk-dim">
-              Hi, <span className="font-display text-base font-semibold text-chalk">{firstName}</span>
+            <p className="mt-0.5 truncate text-sm text-coffee-500">
+              Hi, <span className="font-display text-base font-semibold text-coffee-900">{firstName}</span>
             </p>
           </div>
           <form method="post" action="/api/members/auth/logout">
@@ -142,7 +142,7 @@ export function MemberShell({
         aria-label="Members"
         className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[1.75rem] border border-white/10 bg-felt-900/85 p-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[1.75rem] border border-coffee-900/10 bg-white/85 p-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           <NavItem href="/members" icon="tables" label="Tables" active={active === "tables"} />
           <NavItem href="/members/cafe" icon="cup" label="Cafe" active={active === "cafe"} />
           <NavItem href="/members/tournaments" icon="trophy" label="Tourney" active={active === "tournaments"} />

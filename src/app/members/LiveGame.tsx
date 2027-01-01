@@ -121,9 +121,9 @@ export function LiveGame(props: LiveGameProps) {
           <p className="digits text-[clamp(2.6rem,13vw,3.5rem)] font-semibold leading-none" role="timer" aria-live="off">
             {formatClock(elapsedSeconds)}
           </p>
-          <p className="eyebrow mt-3 text-chalk/80">Started {formatTime(startedMs)}</p>
-          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-xs font-semibold text-chalk/85">
-            <Icon name="bulb" className={`h-4 w-4 ${props.lightOn ? "text-brass-300" : "text-chalk-dim"}`} />
+          <p className="eyebrow mt-3 text-cloth/80">Started {formatTime(startedMs)}</p>
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-coffee-900/10 bg-black/25 px-2.5 py-1 text-xs font-semibold text-cloth/85">
+            <Icon name="bulb" className={`h-4 w-4 ${props.lightOn ? "text-amber-300" : "text-cloth/60"}`} />
             Table light {props.lightOn ? "on" : "off"}
           </p>
         </div>
@@ -132,11 +132,11 @@ export function LiveGame(props: LiveGameProps) {
       {billable && totalMs > 0 && (
         <div className="mt-4 px-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="eyebrow text-chalk-dim">Credit used</p>
-            <p className="num text-xs font-semibold text-chalk/85">{Math.round(usedFrac * 100)}%</p>
+            <p className="eyebrow text-coffee-500">Credit used</p>
+            <p className="num text-xs font-semibold text-coffee-900/85">{Math.round(usedFrac * 100)}%</p>
           </div>
           <div
-            className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-coffee-900/10"
             role="progressbar"
             aria-label="Credit used"
             aria-valuemin={0}
@@ -145,7 +145,7 @@ export function LiveGame(props: LiveGameProps) {
           >
             <div
               className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-linear ${
-                runningLow || exhausted ? "bg-cue-400" : "bg-brass-400"
+                runningLow || exhausted ? "bg-cue-400" : "bg-brand-500"
               }`}
               style={{ transform: `scaleX(${usedFrac})` }}
             />
@@ -154,23 +154,23 @@ export function LiveGame(props: LiveGameProps) {
       )}
 
       <dl className="mt-4 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-white/5 px-3 py-3">
-          <dt className="eyebrow text-chalk-dim">Bill so far</dt>
-          <dd className="mt-1 num font-display text-2xl font-semibold text-brass-300">{formatPaise(bill)}</dd>
+        <div className="rounded-xl bg-cream-100 px-3 py-3">
+          <dt className="eyebrow text-coffee-500">Bill so far</dt>
+          <dd className="mt-1 num font-display text-2xl font-semibold text-brand-500">{formatPaise(bill)}</dd>
         </div>
-        <div className={`rounded-xl px-3 py-3 ${runningLow ? "bg-cue-600/25" : "bg-white/5"}`}>
-          <dt className="eyebrow text-chalk-dim">{billable ? "Auto-stop at" : "Per-minute charge"}</dt>
+        <div className={`rounded-xl px-3 py-3 ${runningLow ? "bg-cue-500/10" : "bg-cream-100"}`}>
+          <dt className="eyebrow text-coffee-500">{billable ? "Auto-stop at" : "Per-minute charge"}</dt>
           {billable && Number.isFinite(stopMs) ? (
             <dd className="num mt-1 text-lg font-semibold leading-tight">
               {formatTime(stopMs)}
-              <span className={`block text-xs font-medium ${runningLow ? "text-cue-300" : "text-chalk-dim"}`}>
+              <span className={`block text-xs font-medium ${runningLow ? "text-cue-600" : "text-coffee-500"}`}>
                 {exhausted ? "time is up" : `${formatMinutes(minutesLeft ?? 0)} left`}
               </span>
             </dd>
           ) : (
             <dd className="num mt-1 text-lg font-semibold leading-tight">
               {billable ? `${formatPaiseShort(props.ratePerMinPaise)}/min` : "None — tournament play"}
-              <span className="block text-xs font-medium text-chalk-dim">
+              <span className="block text-xs font-medium text-coffee-500">
                 {billable ? "no auto-stop soon" : "entry fee covers this match"}
               </span>
             </dd>
@@ -179,7 +179,7 @@ export function LiveGame(props: LiveGameProps) {
       </dl>
 
       {billable && (
-        <div className="mt-3 rounded-xl bg-white/5 px-3 py-3">
+        <div className="mt-3 rounded-xl bg-cream-100 px-3 py-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">
               {props.playerCount} {props.playerCount === 1 ? "player" : "players"} · {formatPaiseShort(props.ratePerMinPaise)}/min
@@ -205,16 +205,16 @@ export function LiveGame(props: LiveGameProps) {
               </button>
             </div>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-chalk-dim">
+          <p className="mt-1.5 text-xs leading-relaxed text-coffee-500">
             Someone else playing? Tap + — each extra player adds the table&apos;s extra-player charge per minute from
             the next minute.
           </p>
           {changeError && (
-            <p role="alert" className="mt-2 text-xs font-semibold text-cue-300">
+            <p role="alert" className="mt-2 text-xs font-semibold text-cue-600">
               {changeError}
             </p>
           )}
-          {changing && <p className="mt-2 text-xs text-chalk-dim">Updating rate…</p>}
+          {changing && <p className="mt-2 text-xs text-coffee-500">Updating rate…</p>}
         </div>
       )}
 
@@ -226,7 +226,7 @@ export function LiveGame(props: LiveGameProps) {
         </PendingButton>
       </form>
 
-      <p className="mt-3 px-1 text-xs leading-relaxed text-chalk-dim">
+      <p className="mt-3 px-1 text-xs leading-relaxed text-coffee-500">
         The timer runs on the club&apos;s server and the table light stays on while you play. You can close this page:
         the game keeps running and stops by itself when your credit runs out.
       </p>

@@ -81,16 +81,16 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
       <section className="card-dark rise p-5" aria-label="Your credit">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="eyebrow text-chalk-dim">Your credit</p>
-            <p className="mt-1.5 font-display text-[2.75rem] font-semibold leading-none tracking-tight tabular-nums text-brass-300">
+            <p className="eyebrow text-coffee-500">Your credit</p>
+            <p className="mt-1.5 font-display text-[2.75rem] font-semibold leading-none tracking-tight tabular-nums text-brand-500">
               {formatPaise(member.creditPaise)}
             </p>
           </div>
-          <span className="grid size-11 flex-none place-items-center rounded-full border border-brass-400/25 bg-brass-400/10" aria-hidden>
-            <Icon name="wallet" className="h-5 w-5 text-brass-300" />
+          <span className="grid size-11 flex-none place-items-center rounded-full border border-brand-500/25 bg-brand-500/10" aria-hidden>
+            <Icon name="wallet" className="h-5 w-5 text-brand-500" />
           </span>
         </div>
-        <p className="mt-3 text-sm text-chalk-dim">
+        <p className="mt-3 text-sm text-coffee-500">
           {game
             ? "A game is running. It is billed when it stops — and the table light is on."
             : member.creditPaise >= club.minBalancePaise
@@ -134,16 +134,16 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
           {showLastBill && (
             <Link
               href={`/members/bills/${lastBill.id}`}
-              className="card-dark flex items-center justify-between gap-3 p-4 transition hover:border-brass-400/50"
+              className="card-dark flex items-center justify-between gap-3 p-4 transition hover:border-brand-500/50"
             >
               <span className="min-w-0">
-                <span className="eyebrow text-chalk-dim">Last game</span>
+                <span className="eyebrow text-coffee-500">Last game</span>
                 <span className="mt-0.5 block truncate text-sm">
                   {lastBill.tableName} · {formatMinutes(lastBill.billedMinutes)} · ended {formatTime(lastBill.endedAt)}
                   {lastBill.stopReason === "credit_exhausted" ? " · stopped automatically" : ""}
                 </span>
               </span>
-              <span className="flex flex-none items-center gap-1 font-display text-lg font-semibold tabular-nums text-brass-300">
+              <span className="flex flex-none items-center gap-1 font-display text-lg font-semibold tabular-nums text-brand-500">
                 {formatPaise(lastBill.amountPaise)}
                 <Icon name="chevron-right" className="h-4 w-4" />
               </span>
@@ -155,19 +155,19 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
               <h2 id="tables-heading" className="font-display text-xl font-semibold">
                 Pick a table
               </h2>
-              <p className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-semibold text-chalk-dim">
-                <span className={`h-1.5 w-1.5 rounded-full ${freeCount > 0 ? "bg-felt-300" : "bg-cue-400"}`} aria-hidden />
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-coffee-900/10 bg-cream-100 px-2.5 py-1 text-xs font-semibold text-coffee-500">
+                <span className={`h-1.5 w-1.5 rounded-full ${freeCount > 0 ? "bg-emerald-500" : "bg-cue-400"}`} aria-hidden />
                 {freeCount} of {openTables.length} free
               </p>
             </div>
 
             {openTables.length === 0 ? (
               <div className="card-dark rise p-6 text-center">
-                <span className="mx-auto grid size-12 place-items-center rounded-full border border-white/10 bg-white/5 text-brass-300" aria-hidden>
+                <span className="mx-auto grid size-12 place-items-center rounded-full border border-coffee-900/10 bg-cream-100 text-brand-500" aria-hidden>
                   <Icon name="tables" className="h-6 w-6" />
                 </span>
                 <p className="mt-3 font-display text-lg font-semibold">No tables open right now</p>
-                <p className="mx-auto mt-1 max-w-[16rem] text-sm text-chalk-dim">
+                <p className="mx-auto mt-1 max-w-[16rem] text-sm text-coffee-500">
                   Every table is closed or in use. This page refreshes itself every 10 seconds — no need to reload.
                 </p>
               </div>
@@ -186,7 +186,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                           <span className="font-display text-lg font-semibold leading-tight">{table.name}</span>
                           <span className="eyebrow mt-1">{busy ? "In use · light on" : table.lightOn ? "Light on" : "Free"}</span>
                           {!busy && (
-                            <span className="mt-1 text-[0.7rem] font-semibold text-chalk/85">
+                            <span className="mt-1 text-[0.7rem] font-semibold text-cloth/85">
                               {formatPaiseShort(baseRate)}/min · {table.pricing.base_players} players
                               {table.pricing.extra_player_charge_enabled && table.pricing.extra_player_rate_per_min_paise > 0
                                 ? ` · +${formatPaiseShort(table.pricing.extra_player_rate_per_min_paise)}/min extra`
@@ -196,7 +196,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                         </div>
                       </MiniTable>
                       {busy ? (
-                        <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-white/10 text-sm font-semibold text-chalk-dim">
+                        <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-coffee-900/10 text-sm font-semibold text-coffee-500">
                           In use
                         </p>
                       ) : (
@@ -216,7 +216,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                           <PendingButton className="btn btn-brass w-full" pendingLabel="Starting… (lights on)" disabled={!canAfford}>
                             Start
                           </PendingButton>
-                          {!canAfford && <p className="text-center text-[0.7rem] text-chalk-dim">Needs {formatPaise(required)} credit</p>}
+                          {!canAfford && <p className="text-center text-[0.7rem] text-coffee-500">Needs {formatPaise(required)} credit</p>}
                         </form>
                       )}
                     </li>
@@ -230,7 +230,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
         </>
       )}
 
-      <p className="px-1 text-xs leading-relaxed text-chalk-dim">
+      <p className="px-1 text-xs leading-relaxed text-coffee-500">
         Billed per minute ({rateLabel}); every started minute counts. Pressing Start switches the table light on;
         stopping switches it off. A game also stops by itself when your credit runs out.
       </p>

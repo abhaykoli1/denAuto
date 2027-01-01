@@ -90,7 +90,7 @@ export function CafeOrder({
   return (
     <div className="space-y-5">
       {grouped.length === 0 && (
-        <p className="card-dark p-6 text-center text-sm text-chalk-dim">The cafe menu is empty right now. Please check back soon.</p>
+        <p className="card-dark p-6 text-center text-sm text-coffee-500">The cafe menu is empty right now. Please check back soon.</p>
       )}
       {grouped.map(([category, catItems]) => (
         <section key={category} aria-label={category}>
@@ -99,24 +99,48 @@ export function CafeOrder({
             {catItems.map((item) => {
               const qty = cart[item.id] ?? 0;
               return (
-                <li key={item.id} className={`card-dark flex items-center gap-3 p-3.5 transition-colors duration-200 ${qty > 0 ? "!border-brass-400/40" : ""}`}>
-                  <span className="grid size-11 flex-none place-items-center rounded-xl border border-white/10 bg-white/5 text-[1.35rem]" aria-hidden>
+                <li key={item.id} className={`card-dark flex items-center gap-3 p-3.5 transition-colors duration-200 ${qty > 0 ? "!border-brand-500/40" : ""}`}>
+                  <span className="grid size-11 flex-none place-items-center rounded-xl border border-coffee-900/10 bg-cream-100 text-[1.35rem]" aria-hidden>
                     {item.icon || "🍽️"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{item.name}</p>
-                    {item.description && <p className="truncate text-xs text-chalk-dim">{item.description}</p>}
-                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-brass-300">{formatPaise(item.pricePaise)}</p>
+                    {item.description && <p className="truncate text-xs text-coffee-500">{item.description}</p>}
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-brand-500">{formatPaise(item.pricePaise)}</p>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !w-9 !rounded-full !px-0" disabled={qty === 0} onClick={() => setQty(item.id, qty - 1)} aria-label={`Remove one ${item.name}`}>
-                      <Icon name="minus" className="h-4 w-4" />
+                  {qty === 0 ? (
+                    <button
+                      type="button"
+                      className="btn !min-h-10 flex-none !rounded-full !border-brand-500/40 !bg-white !px-4 text-sm font-bold text-brand-600 shadow-[0_4px_14px_-6px_rgba(226,55,68,0.45)]"
+                      onClick={() => setQty(item.id, 1)}
+                      aria-label={`Add one ${item.name}`}
+                    >
+                      ADD +
                     </button>
-                    <span className="w-6 text-center font-display text-base font-semibold tabular-nums">{qty}</span>
-                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !w-9 !rounded-full !px-0" onClick={() => setQty(item.id, qty + 1)} aria-label={`Add one ${item.name}`}>
-                      <Icon name="plus" className="h-4 w-4" />
-                    </button>
-                  </div>
+                  ) : (
+                    <div className="flex flex-none items-center gap-1.5 rounded-full bg-brand-500 p-1 text-white shadow-[0_6px_16px_-6px_rgba(226,55,68,0.5)]">
+                      <button
+                        type="button"
+                        className="grid size-8 place-items-center rounded-full text-white transition hover:bg-white/15 disabled:opacity-60"
+                        disabled={qty === 0}
+                        onClick={() => setQty(item.id, qty - 1)}
+                        aria-label={`Remove one ${item.name}`}
+                      >
+                        <Icon name="minus" className="h-4 w-4" />
+                      </button>
+                      <span className="w-6 text-center font-display text-base font-semibold tabular-nums" aria-label={`Quantity: ${qty}`}>
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        className="grid size-8 place-items-center rounded-full text-white transition hover:bg-white/15"
+                        onClick={() => setQty(item.id, qty + 1)}
+                        aria-label={`Add one ${item.name}`}
+                      >
+                        <Icon name="plus" className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -127,14 +151,14 @@ export function CafeOrder({
       <div className="card-dark rise-2 sticky bottom-24 z-10 p-4 shadow-[0_20px_45px_-18px_rgba(0,0,0,0.85)]">
         <div className="flex items-baseline justify-between">
           <p className="font-semibold">Your order</p>
-          <p className="font-display text-xl font-semibold tabular-nums text-brass-300">{formatPaise(total)}</p>
+          <p className="font-display text-xl font-semibold tabular-nums text-brand-500">{formatPaise(total)}</p>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-chalk-dim">
+        <p className="mt-1 text-xs leading-relaxed text-coffee-500">
           Paid from your credit (balance {formatPaise(creditPaise)})
           {runningTableName ? ` and served at ${runningTableName}` : ""}. Cancelling an order refunds it in full.
         </p>
         {lines.length > 0 && (
-          <ul className="mt-2 space-y-1 text-sm text-chalk-dim">
+          <ul className="mt-2 space-y-1 text-sm text-coffee-500">
             {lines.map((l) => (
               <li key={l.item.id} className="flex justify-between">
                 <span>
@@ -146,12 +170,12 @@ export function CafeOrder({
           </ul>
         )}
         {error && (
-          <p role="alert" className="mt-3 rounded-lg border border-cue-400/40 bg-cue-600/20 px-3 py-2 text-sm font-semibold text-cue-300">
+          <p role="alert" className="mt-3 rounded-lg border border-cue-500/30 bg-cue-500/10 px-3 py-2 text-sm font-semibold text-cue-700">
             {error}
           </p>
         )}
         {done && (
-          <p role="status" className="mt-3 rounded-lg border border-felt-300/35 bg-felt-500/20 px-3 py-2 text-sm font-semibold text-felt-100">
+          <p role="status" className="mt-3 rounded-lg border border-emerald-600/25 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-800">
             {done}
           </p>
         )}

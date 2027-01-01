@@ -24,7 +24,7 @@ export default async function MemberLoginPage({ searchParams }: { searchParams: 
       footer={
         <>
           New to the club?{" "}
-          <Link href="/members/register" className="font-semibold text-brass-300 underline-offset-4 hover:underline">
+          <Link href="/members/register" className="font-semibold text-brand-500 underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>
@@ -69,7 +69,7 @@ export default async function MemberLoginPage({ searchParams }: { searchParams: 
           Log in
         </PendingButton>
       </form>
-      <p className="text-center text-xs text-chalk-dim">
+      <p className="text-center text-xs text-coffee-500">
         Forgot your password? Ask the owner — they can give you a temporary one.
       </p>
     </AuthShell>

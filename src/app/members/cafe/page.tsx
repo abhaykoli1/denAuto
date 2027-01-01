@@ -37,8 +37,8 @@ export default async function MemberCafePage({ searchParams }: { searchParams: S
 
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">Cafe</h1>
-        <p className="mt-1 text-sm text-chalk-dim">
-          Order to your table — it comes out of your credit (<span className="num font-semibold text-chalk">{formatPaise(auth.member.creditPaise)}</span> available)
+        <p className="mt-1 text-sm text-coffee-500">
+          Order to your table — it comes out of your credit (<span className="num font-semibold text-coffee-900">{formatPaise(auth.member.creditPaise)}</span> available)
           {game ? `, game running on ${game.tableName}` : ""}.
         </p>
       </div>
@@ -50,18 +50,18 @@ export default async function MemberCafePage({ searchParams }: { searchParams: S
           Your orders
         </h2>
         {orders.length === 0 ? (
-          <p className="card-dark p-5 text-sm text-chalk-dim">No orders yet. Your first cold coffee will show up here.</p>
+          <p className="card-dark p-5 text-sm text-coffee-500">No orders yet. Your first cold coffee will show up here.</p>
         ) : (
-          <ul className="card-dark divide-y divide-white/10 overflow-hidden">
+          <ul className="card-dark divide-y divide-coffee-900/10 overflow-hidden">
             {orders.map((order) => (
               <li key={order.id} className="px-4 py-3.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-semibold">
                     #{order.id} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
                   </p>
-                  <p className="flex-none font-display font-semibold tabular-nums text-brass-300">{formatPaise(order.totalPaise)}</p>
+                  <p className="flex-none font-display font-semibold tabular-nums text-brand-500">{formatPaise(order.totalPaise)}</p>
                 </div>
-                <p className="mt-0.5 text-xs text-chalk-dim">
+                <p className="mt-0.5 text-xs text-coffee-500">
                   {formatDateTime(order.createdAt)} · {STATUS_LABEL[order.status] ?? order.status}
                 </p>
               </li>

@@ -24,11 +24,11 @@ export default async function MemberAccountPage({ searchParams }: { searchParams
       {notice && <Notice tone="success">{notice}</Notice>}
 
       <section className="card-dark rise p-5" aria-label="Your account">
-        <p className="eyebrow text-chalk-dim">Your account</p>
+        <p className="eyebrow text-coffee-500">Your account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">{auth.member.name}</h1>
-        <p className="mt-1 text-sm text-chalk-dim tabular-nums">
+        <p className="mt-1 text-sm text-coffee-500 tabular-nums">
           {formatPhone(auth.member.phone)} · credit{" "}
-          <span className="num font-semibold text-brass-300">{formatPaise(auth.member.creditPaise)}</span>
+          <span className="num font-semibold text-brand-500">{formatPaise(auth.member.creditPaise)}</span>
         </p>
       </section>
 
@@ -36,7 +36,7 @@ export default async function MemberAccountPage({ searchParams }: { searchParams
         <h2 id="password-heading" className="font-display text-xl font-semibold">
           Change password
         </h2>
-        <p className="mt-1 text-sm text-chalk-dim">
+        <p className="mt-1 text-sm text-coffee-500">
           If the owner gave you a temporary password, replace it here. Your other devices will be logged out.
         </p>
 
@@ -71,7 +71,7 @@ export default async function MemberAccountPage({ searchParams }: { searchParams
               aria-describedby="new-password-hint"
               className="field-dark"
             />
-            <p id="new-password-hint" className="mt-1.5 text-xs text-chalk-dim">
+            <p id="new-password-hint" className="mt-1.5 text-xs text-coffee-500">
               At least {PASSWORD_MIN_LENGTH} characters.
             </p>
           </div>
