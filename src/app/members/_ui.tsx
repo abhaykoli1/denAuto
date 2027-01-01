@@ -75,7 +75,7 @@ export function AuthShell({
       <TableHero className="rise mt-6 w-full drop-shadow-[0_22px_26px_rgba(0,0,0,0.55)]" />
       <div className="rise rise-2 mt-7">
         <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-chalk-dim">{subtitle}</p>
+        <p className="mt-1 text-pretty text-chalk-dim">{subtitle}</p>
       </div>
       <div className="rise rise-3 mt-5 space-y-4">{children}</div>
       <div className="mt-6 text-center text-sm text-chalk-dim">{footer}</div>
@@ -88,11 +88,17 @@ function NavItem({ href, icon, label, active }: { href: string; icon: IconName; 
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition ${
-        active ? "text-brass-300" : "text-chalk-dim hover:text-chalk"
+      className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-full text-[0.65rem] font-semibold transition-colors duration-200 ${
+        active ? "text-brass-200" : "text-chalk-dim hover:text-chalk"
       }`}
     >
-      <Icon name={icon} className="h-5 w-5" />
+      <span
+        className={`flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-200 ${
+          active ? "bg-brass-400/15 text-brass-300 shadow-[inset_0_1px_0_rgba(246,223,164,0.18)]" : ""
+        }`}
+      >
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
       {label}
     </Link>
   );
@@ -113,27 +119,30 @@ export function MemberShell({
   const firstName = name.split(" ")[0];
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
-      <header className="flex items-center justify-between gap-3 px-5 pt-5">
-        <div className="min-w-0">
-          <Wordmark />
-          <p className="mt-0.5 truncate text-sm text-chalk-dim">Hi, {firstName}</p>
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-felt-950/80 backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
+          <div className="min-w-0">
+            <Wordmark />
+            <p className="mt-0.5 truncate text-sm text-chalk-dim">
+              Hi, <span className="font-display text-base font-semibold text-chalk">{firstName}</span>
+            </p>
+          </div>
+          <form method="post" action="/api/members/auth/logout">
+            <input type="hidden" name={CSRF_FIELD} value={csrf} />
+            <button type="submit" className="btn btn-outline-dark btn-sm !min-h-10 !rounded-full !px-3" aria-label="Log out">
+              <Icon name="logout" className="h-4 w-4" />
+            </button>
+          </form>
         </div>
-        <form method="post" action="/api/members/auth/logout">
-          <input type="hidden" name={CSRF_FIELD} value={csrf} />
-          <button type="submit" className="btn btn-outline-dark btn-sm">
-            <Icon name="logout" className="h-4 w-4" />
-            Log out
-          </button>
-        </form>
       </header>
 
-      <main className="flex-1 space-y-4 px-5 pb-28 pt-5">{children}</main>
+      <main className="flex-1 space-y-4 px-5 pb-36 pt-5">{children}</main>
 
       <nav
         aria-label="Members"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-felt-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[1.75rem] border border-white/10 bg-felt-900/85 p-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           <NavItem href="/members" icon="tables" label="Tables" active={active === "tables"} />
           <NavItem href="/members/cafe" icon="cup" label="Cafe" active={active === "cafe"} />
           <NavItem href="/members/tournaments" icon="trophy" label="Tourney" active={active === "tournaments"} />

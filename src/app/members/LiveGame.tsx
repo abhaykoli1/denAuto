@@ -79,6 +79,8 @@ export function LiveGame(props: LiveGameProps) {
     : 0;
   const minutesLeft = Number.isFinite(stopMs) ? Math.max(0, Math.ceil((stopMs - nowMs) / 60_000)) : null;
   const runningLow = billable && !exhausted && minutesLeft !== null && minutesLeft <= 5;
+  const totalMs = billable && Number.isFinite(stopMs) ? stopMs - startedMs : 0;
+  const usedFrac = totalMs > 0 ? Math.min(1, Math.max(0, (nowMs - startedMs) / totalMs)) : 0;
 
   async function changePlayers(next: number) {
     if (changing || next < 1 || next > props.maxPlayers || next === props.playerCount) return;
@@ -120,29 +122,53 @@ export function LiveGame(props: LiveGameProps) {
             {formatClock(elapsedSeconds)}
           </p>
           <p className="eyebrow mt-3 text-chalk/80">Started {formatTime(startedMs)}</p>
-          <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-chalk/85">
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-xs font-semibold text-chalk/85">
             <Icon name="bulb" className={`h-4 w-4 ${props.lightOn ? "text-brass-300" : "text-chalk-dim"}`} />
             Table light {props.lightOn ? "on" : "off"}
           </p>
         </div>
       </MiniTable>
 
+      {billable && totalMs > 0 && (
+        <div className="mt-4 px-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="eyebrow text-chalk-dim">Credit used</p>
+            <p className="num text-xs font-semibold text-chalk/85">{Math.round(usedFrac * 100)}%</p>
+          </div>
+          <div
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"
+            role="progressbar"
+            aria-label="Credit used"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(usedFrac * 100)}
+          >
+            <div
+              className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-linear ${
+                runningLow || exhausted ? "bg-cue-400" : "bg-brass-400"
+              }`}
+              style={{ transform: `scaleX(${usedFrac})` }}
+            />
+          </div>
+        </div>
+      )}
+
       <dl className="mt-4 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-white/5 px-3 py-3">
           <dt className="eyebrow text-chalk-dim">Bill so far</dt>
-          <dd className="mt-1 font-display text-2xl font-semibold text-brass-300">{formatPaise(bill)}</dd>
+          <dd className="mt-1 num font-display text-2xl font-semibold text-brass-300">{formatPaise(bill)}</dd>
         </div>
         <div className={`rounded-xl px-3 py-3 ${runningLow ? "bg-cue-600/25" : "bg-white/5"}`}>
           <dt className="eyebrow text-chalk-dim">{billable ? "Auto-stop at" : "Per-minute charge"}</dt>
           {billable && Number.isFinite(stopMs) ? (
-            <dd className="mt-1 text-lg font-semibold leading-tight">
+            <dd className="num mt-1 text-lg font-semibold leading-tight">
               {formatTime(stopMs)}
               <span className={`block text-xs font-medium ${runningLow ? "text-cue-300" : "text-chalk-dim"}`}>
                 {exhausted ? "time is up" : `${formatMinutes(minutesLeft ?? 0)} left`}
               </span>
             </dd>
           ) : (
-            <dd className="mt-1 text-lg font-semibold leading-tight">
+            <dd className="num mt-1 text-lg font-semibold leading-tight">
               {billable ? `${formatPaiseShort(props.ratePerMinPaise)}/min` : "None — tournament play"}
               <span className="block text-xs font-medium text-chalk-dim">
                 {billable ? "no auto-stop soon" : "entry fee covers this match"}
@@ -161,7 +187,7 @@ export function LiveGame(props: LiveGameProps) {
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                className="btn btn-outline-dark btn-sm !min-h-9 !px-3"
+                className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
                 disabled={changing || props.playerCount <= 1}
                 onClick={() => void changePlayers(props.playerCount - 1)}
                 aria-label="One player left"
@@ -170,7 +196,7 @@ export function LiveGame(props: LiveGameProps) {
               </button>
               <button
                 type="button"
-                className="btn btn-outline-dark btn-sm !min-h-9 !px-3"
+                className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
                 disabled={changing || props.playerCount >= props.maxPlayers}
                 onClick={() => void changePlayers(props.playerCount + 1)}
                 aria-label="One more player joined"

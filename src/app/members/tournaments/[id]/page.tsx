@@ -44,7 +44,7 @@ export default async function MemberTournamentDetailPage({
           {tournament.format === "knockout" ? "Knockout" : "League"} · {tournament.gameType}
         </p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">{tournament.name}</h1>
-        <p className="mt-1 text-sm text-chalk-dim">
+        <p className="mt-1 text-sm text-chalk-dim tabular-nums">
           {tournament.status} · entry {tournament.entryFeePaise > 0 ? formatPaise(tournament.entryFeePaise) : "free"}
           {tournament.prizePaise > 0 ? ` · prize ${formatPaise(tournament.prizePaise)}` : ""} · {registeredCount}/{tournament.maxPlayers}{" "}
           entered
@@ -102,7 +102,7 @@ export default async function MemberTournamentDetailPage({
                   <th className="px-4 py-2.5 text-right font-semibold">Pts</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="tabular-nums">
                 {standings.map((row, i) => (
                   <tr key={row.memberId} className="border-b border-white/5 last:border-0">
                     <td className="px-4 py-2.5">{i + 1}</td>
@@ -134,7 +134,15 @@ export default async function MemberTournamentDetailPage({
                       <p className="font-semibold">
                         {m.player1Label} <span className="text-chalk-dim">vs</span> {m.player2Label}
                       </p>
-                      <span className="eyebrow flex-none text-chalk-dim">
+                      <span
+                        className={`eyebrow flex-none rounded-full border px-2 py-0.5 ${
+                          m.status === "running"
+                            ? "border-felt-300/40 text-felt-200"
+                            : m.status === "completed"
+                              ? "border-white/15 text-chalk-dim"
+                              : "border-white/10 text-chalk-dim"
+                        }`}
+                      >
                         {m.status === "completed" ? "Done" : m.status === "running" ? "Live" : "Pending"}
                       </span>
                     </div>

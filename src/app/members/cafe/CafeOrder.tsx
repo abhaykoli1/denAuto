@@ -99,21 +99,21 @@ export function CafeOrder({
             {catItems.map((item) => {
               const qty = cart[item.id] ?? 0;
               return (
-                <li key={item.id} className="card-dark flex items-center gap-3 p-3.5">
-                  <span className="text-2xl" aria-hidden>
+                <li key={item.id} className={`card-dark flex items-center gap-3 p-3.5 transition-colors duration-200 ${qty > 0 ? "!border-brass-400/40" : ""}`}>
+                  <span className="grid size-11 flex-none place-items-center rounded-xl border border-white/10 bg-white/5 text-[1.35rem]" aria-hidden>
                     {item.icon || "🍽️"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{item.name}</p>
                     {item.description && <p className="truncate text-xs text-chalk-dim">{item.description}</p>}
-                    <p className="mt-0.5 text-sm font-semibold text-brass-300">{formatPaise(item.pricePaise)}</p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-brass-300">{formatPaise(item.pricePaise)}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !px-2.5" disabled={qty === 0} onClick={() => setQty(item.id, qty - 1)} aria-label={`Remove one ${item.name}`}>
+                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !w-9 !rounded-full !px-0" disabled={qty === 0} onClick={() => setQty(item.id, qty - 1)} aria-label={`Remove one ${item.name}`}>
                       <Icon name="minus" className="h-4 w-4" />
                     </button>
-                    <span className="w-6 text-center font-display text-base font-semibold">{qty}</span>
-                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !px-2.5" onClick={() => setQty(item.id, qty + 1)} aria-label={`Add one ${item.name}`}>
+                    <span className="w-6 text-center font-display text-base font-semibold tabular-nums">{qty}</span>
+                    <button type="button" className="btn btn-outline-dark btn-sm !min-h-9 !w-9 !rounded-full !px-0" onClick={() => setQty(item.id, qty + 1)} aria-label={`Add one ${item.name}`}>
                       <Icon name="plus" className="h-4 w-4" />
                     </button>
                   </div>
@@ -124,10 +124,10 @@ export function CafeOrder({
         </section>
       ))}
 
-      <div className="card-dark rise-2 p-4">
+      <div className="card-dark rise-2 sticky bottom-24 z-10 p-4 shadow-[0_20px_45px_-18px_rgba(0,0,0,0.85)]">
         <div className="flex items-baseline justify-between">
           <p className="font-semibold">Your order</p>
-          <p className="font-display text-xl font-semibold text-brass-300">{formatPaise(total)}</p>
+          <p className="font-display text-xl font-semibold tabular-nums text-brass-300">{formatPaise(total)}</p>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-chalk-dim">
           Paid from your credit (balance {formatPaise(creditPaise)})
@@ -140,7 +140,7 @@ export function CafeOrder({
                 <span>
                   {l.qty} × {l.item.name}
                 </span>
-                <span>{formatPaise(l.lineTotal)}</span>
+                <span className="tabular-nums">{formatPaise(l.lineTotal)}</span>
               </li>
             ))}
           </ul>

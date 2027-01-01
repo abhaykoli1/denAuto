@@ -23,7 +23,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5">
       <dt className="text-ink-soft">{label}</dt>
-      <dd className="text-right font-semibold">{value}</dd>
+      <dd className="text-right font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -73,12 +73,12 @@ export default async function MemberBillPage({
 
         <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-ink pt-3">
           <span className="font-semibold">Total charged</span>
-          <span className="font-display text-3xl font-semibold tracking-tight">{formatPaise(bill.amountPaise)}</span>
+          <span className="font-display text-3xl font-semibold tabular-nums tracking-tight">{formatPaise(bill.amountPaise)}</span>
         </div>
         {bill.balanceAfterPaise !== null && (
           <p className="mt-1 flex items-baseline justify-between gap-4 text-sm text-ink-soft">
             <span>Credit left after this bill</span>
-            <span className="font-semibold">{formatPaise(bill.balanceAfterPaise)}</span>
+            <span className="font-semibold tabular-nums">{formatPaise(bill.balanceAfterPaise)}</span>
           </p>
         )}
 
