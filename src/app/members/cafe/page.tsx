@@ -38,7 +38,7 @@ export default async function MemberCafePage({ searchParams }: { searchParams: S
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight">Cafe</h1>
         <p className="mt-1 text-sm text-chalk-dim">
-          Order to your table — it comes out of your credit ({formatPaise(auth.member.creditPaise)} available)
+          Order to your table — it comes out of your credit (<span className="num font-semibold text-chalk">{formatPaise(auth.member.creditPaise)}</span> available)
           {game ? `, game running on ${game.tableName}` : ""}.
         </p>
       </div>
@@ -59,7 +59,7 @@ export default async function MemberCafePage({ searchParams }: { searchParams: S
                   <p className="font-semibold">
                     #{order.id} · {order.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
                   </p>
-                  <p className="flex-none font-display font-semibold text-brass-300">{formatPaise(order.totalPaise)}</p>
+                  <p className="flex-none font-display font-semibold tabular-nums text-brass-300">{formatPaise(order.totalPaise)}</p>
                 </div>
                 <p className="mt-0.5 text-xs text-chalk-dim">
                   {formatDateTime(order.createdAt)} · {STATUS_LABEL[order.status] ?? order.status}

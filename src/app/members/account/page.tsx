@@ -26,9 +26,9 @@ export default async function MemberAccountPage({ searchParams }: { searchParams
       <section className="card-dark rise p-5" aria-label="Your account">
         <p className="eyebrow text-chalk-dim">Your account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight">{auth.member.name}</h1>
-        <p className="mt-1 text-sm text-chalk-dim">
+        <p className="mt-1 text-sm text-chalk-dim tabular-nums">
           {formatPhone(auth.member.phone)} · credit{" "}
-          <span className="font-semibold text-brass-300">{formatPaise(auth.member.creditPaise)}</span>
+          <span className="num font-semibold text-brass-300">{formatPaise(auth.member.creditPaise)}</span>
         </p>
       </section>
 

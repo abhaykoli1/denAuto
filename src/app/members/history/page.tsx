@@ -29,7 +29,7 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
       <div className="flex items-end justify-between gap-3">
         <h1 className="font-display text-2xl font-semibold tracking-tight">Bills &amp; top-ups</h1>
         <p className="text-sm text-chalk-dim">
-          Credit <span className="font-semibold text-brass-300">{formatPaise(auth.member.creditPaise)}</span>
+          Credit <span className="num font-semibold text-brass-300">{formatPaise(auth.member.creditPaise)}</span>
         </p>
       </div>
 
@@ -56,9 +56,15 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
 
       {bills &&
         (bills.rows.length === 0 ? (
-          <p className="card-dark p-6 text-center text-sm text-chalk-dim">
-            {page > 1 ? "No more bills." : "No bills yet. Your first game will show up here as soon as it stops."}
-          </p>
+          <div className="card-dark p-6 text-center">
+            <span className="mx-auto grid size-12 place-items-center rounded-full border border-white/10 bg-white/5 text-brass-300" aria-hidden>
+              <Icon name="receipt" className="h-6 w-6" />
+            </span>
+            <p className="mt-3 font-display text-lg font-semibold">{page > 1 ? "No more bills" : "No bills yet"}</p>
+            <p className="mx-auto mt-1 max-w-[16rem] text-sm text-chalk-dim">
+              {page > 1 ? "You are at the end of your history." : "Your first game will show up here as soon as it stops."}
+            </p>
+          </div>
         ) : (
           <ul className="card-dark divide-y divide-white/10 overflow-hidden">
             {bills.rows.map((bill) => (
@@ -77,7 +83,7 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
                       {bill.stopReason === "owner" ? " · stopped by owner" : ""}
                     </span>
                   </span>
-                  <span className="flex flex-none items-center gap-1 font-display text-lg font-semibold">
+                  <span className="flex flex-none items-center gap-1 font-display text-lg font-semibold tabular-nums">
                     {formatPaise(-bill.amountPaise, { signed: true })}
                     <Icon name="chevron-right" className="h-4 w-4 text-chalk-dim" />
                   </span>
@@ -89,9 +95,15 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
 
       {topUps &&
         (topUps.rows.length === 0 ? (
-          <p className="card-dark p-6 text-center text-sm text-chalk-dim">
-            {page > 1 ? "No more top-ups." : "No top-ups yet. Pay the owner and your credit is added here."}
-          </p>
+          <div className="card-dark p-6 text-center">
+            <span className="mx-auto grid size-12 place-items-center rounded-full border border-white/10 bg-white/5 text-brass-300" aria-hidden>
+              <Icon name="wallet" className="h-6 w-6" />
+            </span>
+            <p className="mt-3 font-display text-lg font-semibold">{page > 1 ? "No more top-ups" : "No top-ups yet"}</p>
+            <p className="mx-auto mt-1 max-w-[16rem] text-sm text-chalk-dim">
+              {page > 1 ? "You are at the end of your history." : "Pay the owner and your credit is added here."}
+            </p>
+          </div>
         ) : (
           <ul className="card-dark divide-y divide-white/10 overflow-hidden">
             {topUps.rows.map((topUp) => (
@@ -102,7 +114,7 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
                     {formatDateTime(topUp.createdAt)} · balance {formatPaise(topUp.balanceAfterPaise)}
                   </span>
                 </span>
-                <span className="flex-none font-display text-lg font-semibold text-felt-300">
+                <span className="flex-none font-display text-lg font-semibold tabular-nums text-felt-300">
                   {formatPaise(topUp.amountPaise, { signed: true })}
                 </span>
               </li>
