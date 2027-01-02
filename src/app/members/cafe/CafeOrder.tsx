@@ -111,7 +111,7 @@ export function CafeOrder({
                   {qty === 0 ? (
                     <button
                       type="button"
-                      className="btn !min-h-10 flex-none !rounded-full !border-brand-500/40 !bg-white !px-4 text-sm font-bold text-brand-600 shadow-[0_4px_14px_-6px_rgba(226,55,68,0.45)]"
+                      className="btn !min-h-10 flex-none !rounded-full !border-brand-500/40 !bg-[#17171a] !px-4 text-sm font-bold text-brand-600 shadow-[0_4px_14px_-6px_rgba(226,55,68,0.45)]"
                       onClick={() => setQty(item.id, 1)}
                       aria-label={`Add one ${item.name}`}
                     >

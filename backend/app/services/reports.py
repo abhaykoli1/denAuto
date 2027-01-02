@@ -86,7 +86,7 @@ async def get_daily_revenue(days: int = 7):
     return out
 
 
-async def _bill_row(session: dict, members_by_id, tables_by_id, tx_by_session) -> dict:
+async def _bill_row(session: dict, members_by_id, tables_by_id, tx_by_session, games_by_id) -> dict:
     member = members_by_id.get(session["member_id"], {})
     table = tables_by_id.get(session["table_id"], {})
     tx = tx_by_session.get(session["id"])
@@ -98,6 +98,7 @@ async def _bill_row(session: dict, members_by_id, tables_by_id, tx_by_session) -
         "memberName": member.get("name", ""),
         "memberPhone": member.get("phone", ""),
         "tableName": table.get("name", ""),
+        "gameName": session.get("game_name") or (games_by_id.get(table.get("game_id")) or {}).get("name"),
         "startedAt": iso(session["started_at"]),
         "endedAt": iso(session.get("ended_at") or session["started_at"]),
         "billedMinutes": int(session.get("billed_minutes") or 0),
@@ -117,10 +118,11 @@ async def _bill_row(session: dict, members_by_id, tables_by_id, tx_by_session) -
 async def _maps():
     members_by_id = {m["id"]: m async for m in col("members").find({})}
     tables_by_id = {t["id"]: t async for t in col("tables").find({})}
+    games_by_id = {g["id"]: g async for g in col("games").find({})}
     tx_by_session = {}
     async for tx in col("transactions").find({"type": "charge", "session_id": {"$ne": None}}):
         tx_by_session[tx["session_id"]] = tx
-    return members_by_id, tables_by_id, tx_by_session
+    return members_by_id, tables_by_id, tx_by_session, games_by_id
 
 
 async def list_bills(*, member_id=None, page: int = 1, page_size: int = 20):
@@ -128,8 +130,8 @@ async def list_bills(*, member_id=None, page: int = 1, page_size: int = 20):
     if member_id:
         query["member_id"] = member_id
     sessions = await col("sessions").find(query).sort([("ended_at", -1), ("id", -1)]).to_list(length=100000)
-    members_by_id, tables_by_id, tx_by_session = await _maps()
-    rows = [await _bill_row(s, members_by_id, tables_by_id, tx_by_session) for s in sessions]
+    members_by_id, tables_by_id, tx_by_session, games_by_id = await _maps()
+    rows = [await _bill_row(s, members_by_id, tables_by_id, tx_by_session, games_by_id) for s in sessions]
     start = (page - 1) * page_size
     return paginate(rows[start:], page, page_size)
 
@@ -140,8 +142,8 @@ async def get_bill(session_id: int, member_id=None):
         return None
     if member_id and session["member_id"] != member_id:
         return None
-    members_by_id, tables_by_id, tx_by_session = await _maps()
-    return await _bill_row(session, members_by_id, tables_by_id, tx_by_session)
+    members_by_id, tables_by_id, tx_by_session, games_by_id = await _maps()
+    return await _bill_row(session, members_by_id, tables_by_id, tx_by_session, games_by_id)
 
 
 async def list_topups(*, member_id=None, page: int = 1, page_size: int = 20):

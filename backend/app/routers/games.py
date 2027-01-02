@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from ..db import using_fallback
-from ..services.common import get_settings, iso, now_utc, settings_view
+from ..services.common import get_settings, iso, list_game_types, now_utc, settings_view
 from ..services.games import (
     get_running_game_for_member,
     list_tables_with_games,
@@ -41,6 +41,11 @@ async def health():
 @router.get("/api/settings")
 async def settings_endpoint():
     return json_response(settings_view(await get_settings()))
+
+
+@router.get("/api/games")
+async def public_games():
+    return json_response(await list_game_types())
 
 
 @router.get("/api/tables")
@@ -86,6 +91,7 @@ async def _start(request: Request):
     messages = {
         "member_busy": "You already have a game running.",
         "table_busy": "That table was just taken. Please pick another one.",
+        "game_unavailable": "That game is not available right now.",
         "table_unavailable": "That table is not available right now.",
         "invalid_players": "That player count is not allowed on this table.",
         "low_credit": "You do not have enough credit to start a game.",

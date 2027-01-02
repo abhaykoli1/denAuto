@@ -106,8 +106,47 @@ def settings_view(doc: dict) -> dict:
     }
 
 
+_GAME_SEEDS = [
+    # name, description, base paise/min, extra paise/min, extra enabled, base players, max players
+    ("Snooker", "Full-size snooker tables", None, None, None, None, None),  # club defaults
+    ("Pool", "8-ball pool tables", 400, 100, True, 2, 4),
+    ("PlayStation", "PS5 console stations", 200, 100, True, 2, 4),
+    ("Chess Board", "Classic chess boards", 200, 0, False, 2, 2),
+    ("Carrom", "Carrom boards", 300, 100, True, 2, 4),
+]
+_TABLE_GAME_ORDER = ["Snooker", "Snooker", "Pool", "Pool", "PlayStation", "Chess Board"]
+
+
+async def _seed_games(settings: dict) -> dict:
+    """Create the default game types once; returns {name: id}."""
+    existing = {g["name"]: g["id"] async for g in col("games").find({})}
+    if existing:
+        return existing
+    ids = {}
+    for index, (name, desc, rate, extra, enabled, base_p, max_p) in enumerate(_GAME_SEEDS):
+        gid = await next_id("games")
+        await col("games").insert_one(
+            {
+                "id": gid,
+                "name": name,
+                "description": desc,
+                "rate_per_min_paise": int(settings.get("rate_per_min_paise", config.DEFAULTS["rate_per_min_paise"])) if rate is None else rate,
+                "extra_player_rate_per_min_paise": int(settings.get("extra_player_rate_per_min_paise", config.DEFAULTS["extra_player_rate_per_min_paise"])) if extra is None else extra,
+                "extra_player_charge_enabled": bool(settings.get("extra_player_charge_enabled", True)) if enabled is None else enabled,
+                "base_players": int(settings.get("base_players", 2)) if base_p is None else base_p,
+                "max_players": int(settings.get("max_players", 6)) if max_p is None else max_p,
+                "is_active": True,
+                "sort_order": index + 1,
+                "created_at": now_utc(),
+            }
+        )
+        ids[name] = gid
+    return ids
+
+
 async def ensure_seed_data() -> None:
-    await get_settings()
+    settings = await get_settings()
+    game_ids = await _seed_games(settings)
     count = await col("tables").count_documents({})
     if count == 0:
         for index, name in enumerate(config.DEFAULTS["table_names"]):
@@ -116,6 +155,7 @@ async def ensure_seed_data() -> None:
                     "id": await next_id("tables"),
                     "name": name,
                     "position": index + 1,
+                    "game_id": game_ids.get(_TABLE_GAME_ORDER[index]) if index < len(_TABLE_GAME_ORDER) else game_ids.get("Snooker"),
                     "is_active": True,
                     "rate_per_min_paise": None,
                     "extra_player_rate_per_min_paise": None,
@@ -132,6 +172,13 @@ async def ensure_seed_data() -> None:
                     "created_at": now_utc(),
                 }
             )
+    # Backfill older tables (created before game types existed) to Snooker.
+    snooker_id = game_ids.get("Snooker")
+    if snooker_id:
+        await col("tables").update_many(
+            {"$or": [{"game_id": {"$exists": False}}, {"game_id": None}]},
+            {"$set": {"game_id": snooker_id}},
+        )
     cafe_count = await col("cafe_items").count_documents({})
     if cafe_count == 0:
         seed_items = [
@@ -150,19 +197,68 @@ async def ensure_seed_data() -> None:
             )
 
 
-def resolve_pricing(table: dict, settings: dict) -> dict:
-    """Effective pricing for a table: table override -> club default."""
-    def pick(field, club_field):
-        value = table.get(field)
-        return settings.get(club_field) if value is None else value
+def resolve_pricing(table: dict, settings: dict, game: dict | None = None) -> dict:
+    """Effective pricing for a table: table override -> its game's rate -> club default."""
+    game = game or {}
 
+    def pick(field):
+        value = table.get(field)
+        if value is not None:
+            return value
+        value = game.get(field)
+        if value is not None:
+            return value
+        return settings.get(field)
+
+    max_players = table.get("max_players")
+    if max_players is None:
+        max_players = game.get("max_players")
+    if max_players is None:
+        max_players = settings.get("max_players", 6)
     return {
-        "base_rate_per_min_paise": int(pick("rate_per_min_paise", "rate_per_min_paise")),
-        "extra_player_rate_per_min_paise": int(pick("extra_player_rate_per_min_paise", "extra_player_rate_per_min_paise")),
-        "extra_player_charge_enabled": bool(pick("extra_player_charge_enabled", "extra_player_charge_enabled")),
-        "base_players": int(pick("base_players", "base_players")),
-        "max_players": int(table.get("max_players") or settings.get("max_players", 6)),
+        "base_rate_per_min_paise": int(pick("rate_per_min_paise")),
+        "extra_player_rate_per_min_paise": int(pick("extra_player_rate_per_min_paise")),
+        "extra_player_charge_enabled": bool(pick("extra_player_charge_enabled")),
+        "base_players": int(pick("base_players")),
+        "max_players": int(max_players),
     }
+
+
+def game_view(doc: dict, table_count: int = 0) -> dict:
+    return {
+        "id": doc["id"],
+        "name": doc.get("name", ""),
+        "description": doc.get("description"),
+        "ratePerMinPaise": int(doc.get("rate_per_min_paise", 0)),
+        "extraPlayerRatePerMinPaise": int(doc.get("extra_player_rate_per_min_paise", 0)),
+        "extraPlayerChargeEnabled": bool(doc.get("extra_player_charge_enabled", True)),
+        "basePlayers": int(doc.get("base_players", 2)),
+        "maxPlayers": int(doc.get("max_players", 6)),
+        "isActive": bool(doc.get("is_active", True)),
+        "sortOrder": int(doc.get("sort_order", 0)),
+        "tableCount": int(table_count),
+        "createdAt": iso(doc.get("created_at")),
+    }
+
+
+async def get_game(game_id) -> dict | None:
+    if not game_id:
+        return None
+    try:
+        game_id = int(game_id)
+    except (TypeError, ValueError):
+        return None
+    return await col("games").find_one({"id": game_id})
+
+
+async def list_game_types() -> list[dict]:
+    games = await col("games").find({}).sort([("sort_order", 1), ("id", 1)]).to_list(length=200)
+    counts: dict[int, int] = {}
+    async for t in col("tables").find({}, {"game_id": 1}):
+        gid = t.get("game_id")
+        if gid is not None:
+            counts[gid] = counts.get(gid, 0) + 1
+    return [game_view(g, counts.get(g["id"], 0)) for g in games]
 
 
 def public_member(doc: dict) -> dict:

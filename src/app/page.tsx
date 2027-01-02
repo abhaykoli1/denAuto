@@ -12,7 +12,7 @@ export default async function HomePage() {
   return (
     <div className="room-table min-h-dvh">
       <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-5 py-10 sm:py-16">
-        <Wordmark className="rise" />
+        <Wordmark className="rise self-center" imgClassName="h-16 sm:h-20" />
         <h1 className="rise rise-2 mt-5 font-display text-[clamp(2.25rem,8vw,3.75rem)] font-semibold leading-[1.02] tracking-tight">
           Pick a table. Press start. <span className="block text-brand-500">Light on, pay by the minute.</span>
         </h1>
@@ -22,7 +22,7 @@ export default async function HomePage() {
           included.
         </p>
 
-        <TableHero className="rise rise-3 mt-8 w-full drop-shadow-[0_28px_34px_rgba(120,72,20,0.28)]" />
+        <TableHero className="rise rise-3 mt-8 w-full drop-shadow-[0_28px_38px_rgba(232,35,42,0.35)]" />
 
         <div className="rise rise-4 mt-8 grid gap-3 sm:grid-cols-2">
           <Link

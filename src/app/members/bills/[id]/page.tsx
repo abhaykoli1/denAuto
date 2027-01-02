@@ -61,6 +61,7 @@ export default async function MemberBillPage({
 
         <dl className="divide-y divide-dashed divide-ink/15 text-sm">
           <Row label="Table" value={bill.tableName} />
+          {bill.gameName && <Row label="Game" value={bill.gameName} />}
           <Row label="Started" value={formatTime(bill.startedAt)} />
           <Row label="Ended" value={formatTime(bill.endedAt)} />
           <Row label="Time billed" value={formatMinutes(bill.billedMinutes)} />

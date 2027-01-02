@@ -14,10 +14,10 @@ export default async function OwnerPanelLayout({ children }: { children: ReactNo
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b border-black/30 bg-felt-900 text-chalk shadow-[0_8px_24px_-16px_rgba(0,0,0,0.6)]">
+      <header className="sticky top-0 z-30 border-b border-brand-500/35 bg-black text-chalk shadow-[0_8px_24px_-16px_rgba(0,0,0,0.6)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Wordmark className="truncate" />
+            <Wordmark imgClassName="h-9" />
             <span className="eyebrow flex-none rounded-full border border-brass-400/50 px-2 py-0.5 text-brass-300">
               Owner
             </span>

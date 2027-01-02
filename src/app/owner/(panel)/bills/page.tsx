@@ -71,7 +71,7 @@ export default async function OwnerBillsPage({
                 <div className="min-w-0">
                   <p className="font-semibold">
                     <span className="text-ink-soft">#{bill.id}</span> {bill.memberName}
-                    <span className="font-normal text-ink-soft"> · {bill.tableName}</span>
+                    <span className="font-normal text-ink-soft"> · {bill.tableName}{bill.gameName ? ` · ${bill.gameName}` : ""}</span>
                   </p>
                   <p className="mt-0.5 text-sm text-ink-soft">
                     {formatDateTime(bill.startedAt)} to {formatTime(bill.endedAt)} · {formatMinutes(bill.billedMinutes)} · {bill.playerCount}{" "}

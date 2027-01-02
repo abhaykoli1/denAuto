@@ -1,68 +1,69 @@
 @import "tailwindcss";
 
 /*
- * Two rooms, one palette.
- *   Members app  → "the table": dark baize, lamp light, brass.
- *   Owner panel  → "the ledger": cream paper, green ink.
+ * Rowdy's Den brand theme — black, logo red, warm white.
+ * Token names from earlier themes (cream/coffee/paper/felt) remap onto the
+ * dark brand palette, so existing utility classes keep working.
  */
 @theme {
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Fraunces Variable", ui-serif, Georgia, "Times New Roman", serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-felt-950: #06130e;
-  --color-felt-900: #0a1f17;
-  --color-felt-800: #0e2c20;
-  --color-felt-700: #133d2c;
-  --color-felt-600: #19553c;
-  --color-felt-500: #1f7350;
-  --color-felt-400: #2e9a6c;
-  --color-felt-300: #63c296;
-  --color-felt-200: #a9dfc4;
-  --color-felt-100: #d9f1e4;
+  --color-felt-950: #050506;
+  --color-felt-900: #0d0d0f;
+  --color-felt-800: #141416;
+  --color-felt-700: #d61e28;
+  --color-felt-600: #f43a44;
+  --color-felt-500: #e8232a;
+  --color-felt-400: #ff6a5e;
+  --color-felt-300: #ffa49b;
+  --color-felt-200: #ffc9c2;
+  --color-felt-100: #3d151b;
 
-  --color-chalk: #f4efe2;
-  --color-chalk-dim: #a9b8ad;
+  --color-chalk: #f5efe3;
+  --color-chalk-dim: #a39e94;
 
   --color-brass-200: #f6dfa4;
   --color-brass-300: #efc96f;
   --color-brass-400: #e0b04a;
   --color-brass-500: #c9952e;
-  --color-brass-600: #a37521;
-  --color-brass-700: #7c5718;
+  --color-brass-600: #d9a441;
+  --color-brass-700: #b8842f;
 
   --color-cue-300: #ffb3ad;
-  --color-cue-400: #ea5a52;
-  --color-cue-500: #d63b33;
-  --color-cue-600: #b42a24;
-  --color-cue-700: #8f1f1b;
+  --color-cue-400: #ff6a5e;
+  --color-cue-500: #e8232a;
+  --color-cue-600: #c1141e;
+  --color-cue-700: #ff8577;
 
-  --color-paper: #fff9f0;
-  --color-paper-raised: #ffffff;
-  --color-paper-sunk: #f8ecd9;
-  --color-paper-line: #ecdcc2;
-  --color-ink: #211a14;
-  --color-ink-soft: #6f6252;
+  --color-paper: #050506;
+  --color-paper-raised: #121214;
+  --color-paper-sunk: #1a1a1d;
+  --color-paper-line: #26262c;
+  --color-ink: #f5f1ea;
+  --color-ink-soft: #a39b90;
 
-  /* Cafe-life theme (Zomato-style minimal): warm cream, coffee ink, brand red. */
-  --color-cream-50: #fffbf4;
-  --color-cream-100: #fff6ea;
-  --color-cream-200: #f7ebd7;
-  --color-coffee-900: #1c1917;
-  --color-coffee-700: #44403c;
-  --color-coffee-500: #78716c;
-  --color-brand-50: #fef2f3;
-  --color-brand-100: #fde6e8;
-  --color-brand-500: #e23744;
-  --color-brand-600: #c81f30;
-  --color-brand-700: #a5122a;
-  --color-cloth: #f7f1e3;
+  /* Members theme tokens remapped to the black/red brand palette. */
+  --color-cream-50: #000000;
+  --color-cream-100: #141416;
+  --color-cream-200: #1f1f22;
+  --color-coffee-900: #f5f1ea;
+  --color-coffee-700: #d9d3c9;
+  --color-coffee-500: #a49e94;
+  --color-brand-50: #2a1013;
+  --color-brand-100: #3d151b;
+  --color-brand-500: #f5242e;
+  --color-brand-600: #e8232a;
+  --color-brand-700: #ff5a63;
+  --color-cloth: #f5efe3;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    color-scheme: dark;
   }
   body {
     font-family: var(--font-sans);
@@ -79,12 +80,12 @@
     text-wrap: pretty;
   }
   ::selection {
-    background: rgba(226, 55, 68, 0.22);
+    background: rgba(232, 35, 42, 0.38);
     color: var(--color-coffee-900);
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(28, 25, 23, 0.18) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
   :focus-visible {
     outline: 2px solid var(--color-brand-500);
@@ -108,15 +109,15 @@
   .room-table {
     color: var(--color-coffee-900);
     background:
-      radial-gradient(90% 46% at 50% -8%, rgba(255, 190, 150, 0.35), transparent 72%),
-      radial-gradient(60% 30% at 50% 0%, rgba(226, 55, 68, 0.07), transparent 70%),
+      radial-gradient(85% 42% at 50% -8%, rgba(232, 35, 42, 0.16), transparent 72%),
+      radial-gradient(60% 30% at 50% 0%, rgba(255, 122, 110, 0.07), transparent 70%),
       var(--color-cream-50);
     background-attachment: fixed;
   }
   .room-ledger {
     color: var(--color-ink);
     background:
-      linear-gradient(rgba(140, 100, 55, 0.05) 1px, transparent 1px) 0 0 / 100% 32px,
+      radial-gradient(85% 34% at 50% -8%, rgba(232, 35, 42, 0.12), transparent 72%),
       var(--color-paper);
   }
 
@@ -162,36 +163,38 @@
     background: linear-gradient(180deg, var(--color-brand-500), var(--color-brand-600));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.25),
-      0 10px 22px -12px rgba(226, 55, 68, 0.55);
+      0 10px 24px -10px rgba(232, 35, 42, 0.55);
   }
   .btn-brass:hover:not(:disabled):not([aria-disabled="true"]) {
     filter: brightness(1.06);
   }
   .btn-stop {
     color: #fff;
-    background: linear-gradient(180deg, var(--color-cue-500), var(--color-cue-700));
+    background: linear-gradient(180deg, var(--color-cue-500), var(--color-cue-600));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      0 12px 24px -12px rgba(214, 59, 51, 0.8);
+      0 12px 24px -12px rgba(232, 35, 42, 0.6);
   }
   .btn-stop:hover:not(:disabled) {
     filter: brightness(1.08);
   }
   .btn-felt {
-    color: var(--color-chalk);
-    background: var(--color-felt-700);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: #fff;
+    background: linear-gradient(180deg, var(--color-brand-500), var(--color-brand-600));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 10px 22px -12px rgba(232, 35, 42, 0.5);
   }
   .btn-felt:hover:not(:disabled) {
-    background: var(--color-felt-600);
+    filter: brightness(1.07);
   }
   .btn-outline-dark {
     color: var(--color-coffee-900);
-    border-color: rgba(28, 25, 23, 0.14);
-    background: #fff;
+    border-color: rgba(255, 255, 255, 0.14);
+    background: #17171a;
   }
   .btn-outline-dark:hover:not(:disabled) {
-    background: var(--color-cream-100);
+    background: #1f1f23;
   }
   .btn-outline-light {
     color: var(--color-ink);
@@ -202,7 +205,7 @@
     background: var(--color-paper-sunk);
   }
   .btn-danger-light {
-    color: var(--color-cue-700);
+    color: var(--color-cue-400);
     border-color: color-mix(in srgb, var(--color-cue-500) 35%, transparent);
     background: color-mix(in srgb, var(--color-cue-500) 8%, var(--color-paper-raised));
   }
@@ -225,29 +228,29 @@
   }
   .field-dark {
     color: var(--color-coffee-900);
-    background: #fff;
-    border: 1px solid rgba(28, 25, 23, 0.14);
+    background: #17171a;
+    border: 1px solid rgba(255, 255, 255, 0.12);
   }
   .field-dark::placeholder {
-    color: #a8a29e;
+    color: #8a857d;
   }
   .field-dark:focus {
     outline: none;
     border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 3px rgba(226, 55, 68, 0.16);
+    box-shadow: 0 0 0 3px rgba(232, 35, 42, 0.28);
   }
   .field-light {
     color: var(--color-ink);
-    background: #fff;
+    background: var(--color-paper-raised);
     border: 1px solid var(--color-paper-line);
   }
   .field-light::placeholder {
-    color: #9aa69e;
+    color: #8a857d;
   }
   .field-light:focus {
     outline: none;
-    border-color: var(--color-felt-500);
-    box-shadow: 0 0 0 3px rgba(31, 115, 80, 0.18);
+    border-color: var(--color-brand-500);
+    box-shadow: 0 0 0 3px rgba(232, 35, 42, 0.25);
   }
   .label-dark,
   .label-light {
@@ -266,17 +269,17 @@
   /* ---------- Surfaces ---------- */
   .card-dark {
     border-radius: 1.25rem;
-    border: 1px solid rgba(28, 25, 23, 0.08);
-    background: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #121214;
     box-shadow:
-      0 1px 2px rgba(28, 25, 23, 0.04),
-      0 12px 32px -20px rgba(130, 80, 30, 0.18);
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 16px 36px -24px rgba(0, 0, 0, 0.85);
   }
   .card-light {
     border-radius: 1rem;
     border: 1px solid var(--color-paper-line);
     background: var(--color-paper-raised);
-    box-shadow: 0 1px 0 rgba(20, 38, 29, 0.04);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   }
   .eyebrow {
     font-size: 0.72rem;
@@ -309,21 +312,23 @@
     position: relative;
     padding: 8px;
     border-radius: 18px;
-    background: linear-gradient(155deg, #84502f 0%, #5e3721 48%, #3a2013 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(155deg, #2e2e33 0%, #17171a 52%, #0b0b0d 100%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      inset 0 -2px 0 rgba(0, 0, 0, 0.35),
-      0 16px 30px -18px rgba(0, 0, 0, 0.85);
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.5),
+      0 18px 34px -18px rgba(0, 0, 0, 0.9);
   }
   .table-felt {
     position: relative;
     overflow: hidden;
     border-radius: 10px;
     color: var(--color-cloth);
-    background: radial-gradient(120% 100% at 50% 0%, #2fa371 0%, #1b7a53 55%, #11573b 100%);
+    background: radial-gradient(115% 100% at 50% 0%, #553236 0%, #332023 52%, #1c1214 100%);
     box-shadow:
-      inset 0 0 0 2px rgba(4, 20, 13, 0.45),
-      inset 0 8px 22px rgba(0, 0, 0, 0.25);
+      inset 0 0 0 2px rgba(0, 0, 0, 0.5),
+      inset 0 10px 26px rgba(0, 0, 0, 0.4),
+      0 0 34px -8px rgba(232, 35, 42, 0.45);
   }
   .table-felt::after {
     content: "";
@@ -350,11 +355,11 @@
   }
   .table-felt--dim {
     color: rgba(244, 239, 226, 0.72);
-    background: radial-gradient(120% 100% at 50% 0%, #2b5445 0%, #1c3f32 55%, #132c23 100%);
+    background: radial-gradient(120% 100% at 50% 0%, #2c2c30 0%, #1b1b1e 55%, #121214 100%);
   }
   .table-felt--closed {
     color: rgba(244, 239, 226, 0.6);
-    background: repeating-linear-gradient(135deg, #25392f 0 10px, #1e3028 10px 20px);
+    background: repeating-linear-gradient(135deg, #232327 0 10px, #17171a 10px 20px);
   }
   .pocket {
     position: absolute;
@@ -442,10 +447,10 @@
     border-radius: 1.25rem;
     color: var(--color-ink);
     background: var(--color-paper-raised);
-    box-shadow: 0 30px 80px -20px rgba(6, 19, 14, 0.55);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.75);
   }
   dialog.sheet::backdrop {
-    background: rgba(6, 19, 14, 0.55);
+    background: rgba(0, 0, 0, 0.72);
     backdrop-filter: blur(2px);
   }
 }

@@ -1,12 +1,19 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { CLUB_NAME } from "@/lib/config";
+import logoImg from "../../public/logo.png";
 
-/** Club name with a red ball — the brand mark used across both apps. */
-export function Wordmark({ className = "" }: { className?: string }) {
+/** Club logo (red on black) used across both apps and the landing page. */
+export function Wordmark({
+  className = "",
+  imgClassName = "h-9",
+}: {
+  className?: string;
+  imgClassName?: string;
+}) {
   return (
-    <span className={`inline-flex items-center gap-2 font-display text-lg font-semibold tracking-tight ${className}`}>
-      <span className="ball" aria-hidden />
-      {CLUB_NAME}
+    <span className={`inline-flex flex-none items-center ${className}`}>
+      <Image src={logoImg} alt={CLUB_NAME} className={`w-auto flex-none ${imgClassName}`} priority />
     </span>
   );
 }
@@ -68,20 +75,20 @@ export function TableHero({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 400 214" role="img" aria-label="A snooker table set up for a frame, seen from above" className={className}>
       <defs>
         <linearGradient id="hero-rail" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8a5532" />
-          <stop offset="0.5" stopColor="#5e3721" />
-          <stop offset="1" stopColor="#371e12" />
+          <stop offset="0" stopColor="#33333a" />
+          <stop offset="0.5" stopColor="#17171a" />
+          <stop offset="1" stopColor="#0a0a0c" />
         </linearGradient>
         <radialGradient id="hero-felt" cx="50%" cy="30%" r="80%">
-          <stop offset="0" stopColor="#33aa77" />
-          <stop offset="0.55" stopColor="#1b7a53" />
-          <stop offset="1" stopColor="#0f5137" />
+          <stop offset="0" stopColor="#3d3d44" />
+          <stop offset="0.55" stopColor="#202024" />
+          <stop offset="1" stopColor="#121214" />
         </radialGradient>
       </defs>
       <rect width="400" height="214" rx="22" fill="url(#hero-rail)" />
       <rect x="4.5" y="4.5" width="391" height="205" rx="18" fill="none" stroke="#fff" strokeOpacity="0.14" />
       <rect x="16" y="16" width="368" height="182" rx="7" fill="url(#hero-felt)" />
-      <rect x="16" y="16" width="368" height="182" rx="7" fill="none" stroke="#04140d" strokeOpacity="0.55" strokeWidth="3" />
+      <rect x="16" y="16" width="368" height="182" rx="7" fill="none" stroke="#000000" strokeOpacity="0.55" strokeWidth="3" />
       <line x1="92" y1="18" x2="92" y2="196" stroke="#fff" strokeOpacity="0.3" />
       <path d="M92 77 A30 30 0 0 0 92 137" fill="none" stroke="#fff" strokeOpacity="0.3" />
       {pockets.map(([cx, cy]) => (

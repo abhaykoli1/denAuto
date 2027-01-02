@@ -78,7 +78,7 @@ export default async function MemberHistoryPage({ searchParams }: { searchParams
                       {bill.tableName} · {formatMinutes(bill.billedMinutes)}
                     </span>
                     <span className="block truncate text-xs text-coffee-500">
-                      {formatDateTime(bill.startedAt)}
+                      {formatDateTime(bill.startedAt)}{bill.gameName ? ` · ${bill.gameName}` : ""}
                       {bill.stopReason === "credit_exhausted" ? " · stopped automatically" : ""}
                       {bill.stopReason === "owner" ? " · stopped by owner" : ""}
                     </span>

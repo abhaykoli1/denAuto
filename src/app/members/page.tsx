@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { Icon } from "@/components/Icon";
+import { Fragment } from "react";
+import { gameIconFor, Icon, type IconName } from "@/components/Icon";
 import { Notice } from "@/components/Notice";
 import { PendingButton } from "@/components/PendingButton";
 import { MiniTable } from "@/components/SnookerArt";
@@ -73,6 +74,41 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
   const lastBill = lastBills.rows[0];
   const showLastBill = !game && lastBill && nowMs - lastBill.endedAt.getTime() < RECENT_BILL_WINDOW_MS;
 
+  // Tables grouped by the game they host (Snooker, Pool, PlayStation, Chess…),
+  // ordered by the game's sort order then table position.
+  const sortedTables = [...openTables].sort(
+    (a, b) => a.gameSortOrder - b.gameSortOrder || (a.gameId ?? 0) - (b.gameId ?? 0) || a.position - b.position,
+  );
+  const tableGroups = (() => {
+    const groups: Array<{
+      key: string;
+      gameName: string;
+      icon: IconName;
+      tables: typeof sortedTables;
+      minRate: number;
+      freeCount: number;
+    }> = [];
+    for (const table of sortedTables) {
+      const key = table.gameId !== null ? `game-${table.gameId}` : "no-game";
+      let group = groups.find((g) => g.key === key);
+      if (!group) {
+        group = {
+          key,
+          gameName: table.gameName ?? "Other games",
+          icon: gameIconFor(table.gameName),
+          tables: [],
+          minRate: Number.POSITIVE_INFINITY,
+          freeCount: 0,
+        };
+        groups.push(group);
+      }
+      group.tables.push(table);
+      group.minRate = Math.min(group.minRate, table.ratePerMinPaise);
+      if (!table.game) group.freeCount += 1;
+    }
+    return groups;
+  })();
+
   return (
     <MemberShell name={member.name} csrf={token} active="tables">
       {error && <Notice tone="error">{error}</Notice>}
@@ -121,6 +157,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
           creditPaise={member.creditPaise}
           kind={game.kind}
           lightOn={game.lightOn}
+          gameName={game.gameName}
           csrf={token}
         />
       ) : (
@@ -173,19 +210,33 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
               </div>
             ) : (
               <ul className="grid grid-cols-2 gap-x-3 gap-y-5">
-                {openTables.map((table) => {
-                  const busy = table.game !== null;
+                {tableGroups.map((group) => (
+                  <Fragment key={group.key}>
+                    <li className="col-span-2 flex items-center gap-2.5 pt-1">
+                      <span className="grid size-9 flex-none place-items-center rounded-full border border-brand-500/25 bg-brand-50 text-brand-600" aria-hidden>
+                        <Icon name={group.icon} className="h-5 w-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-display text-base font-semibold leading-tight">{group.gameName}</span>
+                        <span className="block text-xs text-coffee-500">
+                          from {formatPaiseShort(group.minRate)}/min · {group.freeCount} of {group.tables.length} free
+                        </span>
+                      </span>
+                    </li>
+                    {group.tables.map((table) => {
+                      const busy = table.game !== null;
+                      const gameOff = !busy && !table.gameActive;
                   const baseRate = rateFor(table.pricing, table.pricing.base_players);
                   const required = requiredBalanceToStart(club.minBalancePaise, baseRate);
                   const canAfford = member.creditPaise >= required;
                   const playerOptions = Array.from({ length: table.maxPlayers }, (_, i) => i + 1);
                   return (
                     <li key={table.id}>
-                      <MiniTable look={table.lightOn ? "lit" : busy ? "lit" : "dim"} className="transition-transform duration-200 hover:-translate-y-0.5">
+                      <MiniTable look={table.lightOn ? "lit" : busy ? "lit" : gameOff ? "closed" : "dim"} className="transition-transform duration-200 hover:-translate-y-0.5">
                         <div className="flex aspect-[2/1] flex-col items-center justify-center px-2 text-center">
                           <span className="font-display text-lg font-semibold leading-tight">{table.name}</span>
-                          <span className="eyebrow mt-1">{busy ? "In use · light on" : table.lightOn ? "Light on" : "Free"}</span>
-                          {!busy && (
+                          <span className="eyebrow mt-1">{busy ? "In use · light on" : gameOff ? "Unavailable" : table.lightOn ? "Light on" : "Free"}</span>
+                          {!busy && !gameOff && (
                             <span className="mt-1 text-[0.7rem] font-semibold text-cloth/85">
                               {formatPaiseShort(baseRate)}/min · {table.pricing.base_players} players
                               {table.pricing.extra_player_charge_enabled && table.pricing.extra_player_rate_per_min_paise > 0
@@ -195,9 +246,9 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                           )}
                         </div>
                       </MiniTable>
-                      {busy ? (
+                      {busy || gameOff ? (
                         <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-coffee-900/10 text-sm font-semibold text-coffee-500">
-                          In use
+                          {busy ? "In use" : "Unavailable"}
                         </p>
                       ) : (
                         <form method="post" action="/api/members/game/start" className="mt-2 space-y-1.5">
@@ -219,9 +270,11 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                           {!canAfford && <p className="text-center text-[0.7rem] text-coffee-500">Needs {formatPaise(required)} credit</p>}
                         </form>
                       )}
-                    </li>
-                  );
-                })}
+                        </li>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </ul>
             )}
           </section>

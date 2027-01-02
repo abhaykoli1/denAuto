@@ -37,6 +37,7 @@ export interface LiveGame {
   kind: string;
   tournamentId?: number | null;
   tournamentMatchId?: number | null;
+  gameName?: string | null;
   pricing?: TablePricing;
 }
 
@@ -59,6 +60,10 @@ export interface LiveTable {
   extraEnabledOverride: boolean | null;
   basePlayersOverride: number | null;
   maxPlayersOverride: number | null;
+  gameId: number | null;
+  gameName: string | null;
+  gameActive: boolean;
+  gameSortOrder: number;
   game: LiveGame | null;
 }
 
@@ -87,6 +92,8 @@ export interface MemberRunningGame {
   sessionId: number;
   tableId: number;
   tableName: string;
+  gameId: number | null;
+  gameName: string | null;
   startedAt: Date;
   startedAtIso: string;
   autoStopAt: string | null;
@@ -104,6 +111,27 @@ export interface MemberRunningGame {
 
 interface RunningGameWire extends Omit<MemberRunningGame, "startedAt"> {
   startedAt: string;
+}
+
+export interface GameType {
+  id: number;
+  name: string;
+  description: string | null;
+  ratePerMinPaise: number;
+  extraPlayerRatePerMinPaise: number;
+  extraPlayerChargeEnabled: boolean;
+  basePlayers: number;
+  maxPlayers: number;
+  isActive: boolean;
+  sortOrder: number;
+  tableCount: number;
+  createdAt: string | null;
+}
+
+/** All game types the club offers (Pool, Snooker, PlayStation, Chess…) with their per-minute pricing. */
+export async function listGameTypes(): Promise<GameType[]> {
+  const data = await apiJson<GameType[]>("/api/games");
+  return data ?? [];
 }
 
 export async function getRunningGameForMember(_memberId?: number): Promise<MemberRunningGame | null> {

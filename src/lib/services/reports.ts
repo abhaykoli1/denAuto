@@ -100,6 +100,7 @@ export interface BillRow {
   memberName: string;
   memberPhone: string;
   tableName: string;
+  gameName: string | null;
   startedAt: Date;
   endedAt: Date;
   billedMinutes: number;
@@ -123,6 +124,7 @@ interface BillWire extends Omit<BillRow, "startedAt" | "endedAt"> {
 function toBill(row: BillWire): BillRow {
   return {
     ...row,
+    gameName: row.gameName ?? null,
     startedAt: new Date(row.startedAt),
     endedAt: new Date(row.endedAt),
     // The API stores breakdown rows snake_case; normalise defensively so a

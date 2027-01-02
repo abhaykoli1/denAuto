@@ -29,6 +29,7 @@ export interface LiveGameProps {
   creditPaise: number;
   kind: string;
   lightOn: boolean;
+  gameName?: string | null;
   csrf: string;
 }
 
@@ -113,7 +114,10 @@ export function LiveGame(props: LiveGameProps) {
           <span className="live-dot" aria-hidden />
           {exhausted ? "Credit used up — stopping" : billable ? "Game running" : "Tournament match"}
         </p>
-        <p className="font-display text-lg font-semibold">{props.tableName}</p>
+        <div className="text-right">
+          <p className="font-display text-lg font-semibold">{props.tableName}</p>
+          {props.gameName && <p className="eyebrow text-coffee-500">{props.gameName}</p>}
+        </div>
       </div>
 
       <MiniTable look={props.lightOn ? "lit" : "dim"}>

@@ -187,3 +187,107 @@ def test_full_flow():
         # owner cancels the cafe order -> refund
         r = client.patch(f"/api/owner/cafe/orders/{order_id}", json={"status": "cancelled"}, headers=oheaders)
         assert r.status_code == 200, r.text
+
+
+def test_multi_game_flow():
+    """Game types (Pool/Snooker/PlayStation/Chess…): owner-managed pricing per
+    game, tables assigned to a game, start blocked when a game is off."""
+    with TestClient(app) as client:
+        # fresh member for this flow
+        r = client.post(
+            "/api/members/auth/register",
+            json={"name": "Multi Game Player", "phone": "9876543999", "password": "password123", "confirm": "password123"},
+            headers=csrf_headers(),
+        )
+        assert r.status_code == 200, r.text
+        member = r.json()["member"]
+        mheaders = session_headers(r, f"member:{r.json()['sessionId']}")
+        oheaders = owner_login(client)
+
+        client.post(
+            "/api/owner/credit",
+            json={"memberId": member["id"], "amountRupees": "500", "requestId": "test-multi-topup-0001"},
+            headers=oheaders,
+        )
+
+        # seeded games with their own prices
+        games_resp = client.get("/api/games")
+        assert games_resp.status_code == 200, games_resp.text
+        games = {g["name"]: g for g in games_resp.json()}
+        assert {"Snooker", "Pool", "PlayStation", "Chess Board", "Carrom"} <= set(games)
+        assert games["Pool"]["ratePerMinPaise"] == 400
+        assert games["PlayStation"]["ratePerMinPaise"] == 200
+        assert games["Chess Board"]["maxPlayers"] == 2
+        assert games["Snooker"]["ratePerMinPaise"] == 500  # club default @seed
+
+        # tables carry their game's name + pricing
+        tables = client.get("/api/tables/live").json()
+        pool_table = [t for t in tables if t["gameName"] == "Pool"][0]
+        assert pool_table["ratePerMinPaise"] == 400
+        assert pool_table["pricing"]["base_players"] == 2
+        chess_table = [t for t in tables if t["gameName"] == "Chess Board"][0]
+        assert chess_table["maxPlayers"] == 2
+
+        # start on a Pool table -> billed at the Pool rate, game name on session
+        r = client.post("/api/games/start", json={"tableId": pool_table["id"], "playerCount": 2}, headers=mheaders)
+        assert r.status_code == 200, r.text
+        session_id = r.json()["sessionId"]
+        tables = client.get("/api/tables/live").json()
+        t = [x for x in tables if x["id"] == pool_table["id"]][0]
+        assert t["game"]["gameName"] == "Pool"
+        assert t["game"]["ratePerMinPaise"] == 400
+
+        # owner stop -> exactly one minute at ₹4
+        r = client.post("/api/owner/stop", json={"sessionId": session_id}, headers=oheaders)
+        assert r.status_code == 200, r.text
+        assert r.json()["amountPaise"] == 400
+        mh = member_login(client, "9876543999")
+        me = client.get("/api/members/me", headers=mh).json()
+        assert me["creditPaise"] == 50_000 - 400
+
+        # the settled bill carries the game name
+        rows = client.get("/api/owner/bills", headers=oheaders).json()["rows"]
+        bill = [b for b in rows if b["memberId"] == member["id"]][0]
+        assert bill["gameName"] == "Pool"
+
+        # owner adds a brand-new game with its own price
+        r = client.post(
+            "/api/owner/games",
+            json={"name": "Air Hockey", "ratePerMinRupees": "2.50", "extraPlayerRatePerMinRupees": "1", "basePlayers": 2, "maxPlayers": 4},
+            headers=oheaders,
+        )
+        assert r.status_code == 200, r.text
+        air_hockey_id = r.json()["game"]["id"]
+        assert r.json()["game"]["ratePerMinPaise"] == 250
+
+        # duplicate name rejected (case-insensitive)
+        r = client.post("/api/owner/games", json={"name": "air hockey", "ratePerMinRupees": "2"}, headers=oheaders)
+        assert r.status_code == 400, r.text
+        assert r.json()["error"] == "name_taken"
+
+        # owner edits the game's price
+        r = client.patch(f"/api/owner/games/{air_hockey_id}", json={"ratePerMinRupees": "3"}, headers=oheaders)
+        assert r.status_code == 200, r.text
+        assert r.json()["game"]["ratePerMinPaise"] == 300
+
+        # new table assigned to the new game inherits its price
+        r = client.post("/api/owner/tables", json={"name": "Air Hockey 1", "gameId": air_hockey_id}, headers=oheaders)
+        assert r.status_code == 200, r.text
+        ah_table_id = r.json()["id"]
+        tables = client.get("/api/tables/live").json()
+        ah = [t for t in tables if t["id"] == ah_table_id][0]
+        assert ah["gameName"] == "Air Hockey"
+        assert ah["ratePerMinPaise"] == 300
+
+        # invalid game assignment rejected
+        r = client.patch("/api/owner/tables", json={"id": ah_table_id, "gameId": 9999}, headers=oheaders)
+        assert r.status_code == 400, r.text
+        assert r.json()["error"] == "invalid_game"
+
+        # switching a game off blocks new starts on its tables
+        r = client.patch(f"/api/owner/games/{air_hockey_id}", json={"isActive": False}, headers=oheaders)
+        assert r.status_code == 200, r.text
+        mh = member_login(client, "9876543999")
+        r = client.post("/api/games/start", json={"tableId": ah_table_id, "playerCount": 2}, headers=mh)
+        assert r.status_code == 400, r.text
+        assert r.json()["error"] == "game_unavailable"

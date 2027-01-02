@@ -24,7 +24,7 @@ from ..billing import (
     required_balance_to_start,
 )
 from ..db import col
-from .common import get_settings, iso, next_id, now_utc, resolve_pricing, write_log
+from .common import get_game, get_settings, iso, next_id, now_utc, resolve_pricing, write_log
 from .lights import light_off_for_game, light_on_for_game
 
 
@@ -78,8 +78,13 @@ async def start_game(*, member_id: int, table_id: int, player_count: int | None 
     if not table or not table.get("is_active", True):
         return (False, "table_unavailable")
 
+    game = await get_game(table.get("game_id"))
+    if game is not None and not game.get("is_active", True):
+        return (False, "game_unavailable")
+    game_name = game["name"] if game else None
+
     settings = await get_settings()
-    pricing = resolve_pricing(table, settings)
+    pricing = resolve_pricing(table, settings, game)
     players = int(player_count) if player_count is not None else pricing["base_players"]
     if players < 1 or players > pricing["max_players"]:
         return (False, "invalid_players")
@@ -102,6 +107,8 @@ async def start_game(*, member_id: int, table_id: int, player_count: int | None 
         "id": await next_id("sessions"),
         "member_id": member_id,
         "table_id": table_id,
+        "game_id": game["id"] if game else None,
+        "game_name": game_name,
         "status": "running",
         "kind": kind,
         "billable": billable,
@@ -132,7 +139,7 @@ async def start_game(*, member_id: int, table_id: int, player_count: int | None 
             "actor": "owner" if actor_member_id is not None and actor_member_id != member_id else "member",
             "action": "game.started",
             "member_id": member_id,
-            "message": f"{member['name']} started on {table['name']} — {players} player(s) at {_fmt_paise(rate)}/min (lights on)",
+            "message": f"{member['name']} started on {table['name']}{' (' + game_name + ')' if game_name else ''} — {players} player(s) at {_fmt_paise(rate)}/min (lights on)",
             "meta": {"sessionId": doc["id"], "tableId": table_id, "playerCount": players, "ratePerMinPaise": rate},
             "ip": ip,
         }
@@ -327,7 +334,7 @@ def segment_view(seg: dict) -> dict:
     return {"fromAt": iso(seg["from_at"]), "playerCount": seg["player_count"], "ratePerMinPaise": int(seg["rate_per_min_paise"])}
 
 
-async def live_game_view(session: dict, member: dict | None, table: dict, settings: dict) -> dict:
+async def live_game_view(session: dict, member: dict | None, table: dict, settings: dict, game: dict | None = None) -> dict:
     from ..billing import auto_stop_at as _auto
 
     credit = int(member["credit_paise"]) if member else 0
@@ -350,6 +357,8 @@ async def live_game_view(session: dict, member: dict | None, table: dict, settin
         "kind": session.get("kind", "game"),
         "tournamentId": session.get("tournament_id"),
         "tournamentMatchId": session.get("tournament_match_id"),
+        "gameId": session.get("game_id") or (game or {}).get("id"),
+        "gameName": session.get("game_name") or (game or {}).get("name"),
         "pricing": session.get("pricing"),
     }
 
@@ -359,12 +368,13 @@ async def list_tables_with_games(*, owner_view: bool) -> list[dict]:
     tables = await col("tables").find({}).sort("position", 1).to_list(length=200)
     out = []
     for table in tables:
-        pricing = resolve_pricing(table, settings)
+        game_doc = await get_game(table.get("game_id"))
+        pricing = resolve_pricing(table, settings, game_doc)
         session = await col("sessions").find_one({"table_id": table["id"], "status": "running"})
         game = None
         if session:
             member = await col("members").find_one({"id": session["member_id"]})
-            full = await live_game_view(session, member, table, settings)
+            full = await live_game_view(session, member, table, settings, game_doc)
             if owner_view:
                 game = full
             else:
@@ -377,11 +387,16 @@ async def list_tables_with_games(*, owner_view: bool) -> list[dict]:
                     "billSoFarPaise": full["billSoFarPaise"],
                     "segments": full["segments"],
                     "kind": full["kind"],
+                    "gameName": full.get("gameName"),
                 }
         out.append(
             {
                 "id": table["id"],
                 "name": table["name"],
+                "gameId": (game_doc or {}).get("id"),
+                "gameName": (game_doc or {}).get("name"),
+                "gameActive": bool((game_doc or {}).get("is_active", True)),
+                "gameSortOrder": int((game_doc or {}).get("sort_order", 0)),
                 "position": int(table.get("position", 0)),
                 "isActive": bool(table.get("is_active", True)),
                 "lightOn": bool(table.get("light_on", False)),
@@ -411,11 +426,14 @@ async def get_running_game_for_member(member_id: int):
     table = await col("tables").find_one({"id": session["table_id"]})
     settings = await get_settings()
     member = await col("members").find_one({"id": member_id})
-    view = await live_game_view(session, member, table or {}, settings)
+    game_doc = await get_game((table or {}).get("game_id"))
+    view = await live_game_view(session, member, table or {}, settings, game_doc)
     return {
         "sessionId": session["id"],
         "tableId": session["table_id"],
         "tableName": table["name"] if table else "",
+        "gameId": view.get("gameId"),
+        "gameName": view.get("gameName"),
         "startedAt": iso(session["started_at"]),
         "startedAtIso": iso(session["started_at"]),
         "autoStopAt": view["autoStopAt"],

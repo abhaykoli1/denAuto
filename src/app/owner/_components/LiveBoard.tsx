@@ -61,6 +61,9 @@ function TableCard({
       <li className="card-light flex flex-col p-3">
         <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
           <h3 className="min-w-0 truncate font-display text-lg font-semibold">{table.name}</h3>
+          {table.gameName && (
+            <span className="flex-none rounded-full border border-paper-line bg-paper-sunk px-2 py-0.5 text-[0.65rem] font-semibold text-ink-soft">{table.gameName}</span>
+          )}
           <span className="eyebrow flex flex-none items-center gap-1.5 text-ink-soft">
             <Icon name="bulb" className={`h-4 w-4 ${table.lightOn ? "text-brass-600" : ""}`} />
             {table.isActive ? (table.lightOn ? "Light on" : "Free") : "Closed"}
@@ -114,6 +117,9 @@ function TableCard({
     <li className="card-light order-first col-span-2 p-3 sm:order-none sm:col-span-1">
       <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
         <h3 className="min-w-0 truncate font-display text-lg font-semibold">{table.name}</h3>
+          {table.gameName && (
+            <span className="flex-none rounded-full border border-paper-line bg-paper-sunk px-2 py-0.5 text-[0.65rem] font-semibold text-ink-soft">{table.gameName}</span>
+          )}
         <span className="eyebrow flex flex-none items-center gap-1.5 text-cue-600">
           <span className="live-dot" aria-hidden />
           {game.kind === "tournament" ? "Tournament" : "In use"}
