@@ -64,18 +64,33 @@ async def members_me(request: Request):
 
 # --- members ------------------------------------------------------------------
 
+def _safe_next(body: dict) -> str | None:
+    """Local return path after login/register (e.g. a QR join page). Open redirects are rejected."""
+    value = body.get("next") if isinstance(body, dict) else None
+    if isinstance(value, str) and 1 < len(value) <= 300 and value.startswith("/") and not value.startswith("//") and "\\" not in value:
+        return value
+    return None
+
+
+def _next_qs(body: dict) -> str:
+    from urllib.parse import quote
+
+    nxt = _safe_next(body)
+    return f"&next={quote(nxt, safe='')}" if nxt else ""
+
+
 @router.post("/api/members/auth/login")
 async def member_login(request: Request):
     body = await parse_body(request)
     as_json = is_json_request(request)
     ip = client_ip(request.headers)
     if not csrf_anon_ok(request, body):
-        return json_response({"ok": False, "error": "csrf"}, 403) if as_json else see_other("/members/login?e=csrf")
+        return json_response({"ok": False, "error": "csrf"}, 403) if as_json else see_other(f"/members/login?e=csrf{_next_qs(body)}")
 
     phone = normalize_phone(body.get("phone", "") if isinstance(body.get("phone"), str) else "")
     password = body.get("password", "") if isinstance(body.get("password"), str) else ""
     if not phone or not password:
-        return error_response(400, "invalid", "Wrong mobile number or password.") if as_json else see_other("/members/login?e=invalid")
+        return error_response(400, "invalid", "Wrong mobile number or password.") if as_json else see_other(f"/members/login?e=invalid{_next_qs(body)}")
 
     account_bucket = f"login:member:{phone}"
     ip_bucket = f"login:ip:{ip or 'unknown'}"
@@ -89,7 +104,7 @@ async def member_login(request: Request):
             ip,
             window,
         )
-        return error_response(429, "rate_limited", "Too many attempts. Please wait 15 minutes and try again.") if as_json else see_other("/members/login?e=rate_limited")
+        return error_response(429, "rate_limited", "Too many attempts. Please wait 15 minutes and try again.") if as_json else see_other(f"/members/login?e=rate_limited{_next_qs(body)}")
 
     member = await col("members").find_one({"phone": phone})
     if member:
@@ -99,7 +114,7 @@ async def member_login(request: Request):
         password_ok = False
     if not member or not password_ok:
         await log_event({"actor": "system", "action": "member.login_failed", "member_id": member["id"] if member else None, "message": f"Failed member login for {phone}", "ip": ip})
-        return error_response(401, "invalid", "Wrong mobile number or password.") if as_json else see_other("/members/login?e=invalid")
+        return error_response(401, "invalid", "Wrong mobile number or password.") if as_json else see_other(f"/members/login?e=invalid{_next_qs(body)}")
 
     await security.clear_attempts(account_bucket)
     token = await security.create_auth_session("member", member["id"], config.MEMBER_SESSION_SECONDS, next_id)
@@ -108,8 +123,10 @@ async def member_login(request: Request):
     cookie = security.build_cookie(security.cookie_name("member", context), token, context, config.MEMBER_SESSION_SECONDS)
     if as_json:
         session = await security.find_auth_session("member", token)
-        return with_cookies(json_response(_member_json(session["id"] if session else 0, member)), [cookie])
-    return see_other("/members", [cookie])
+        data = _member_json(session["id"] if session else 0, member)
+        data["redirect"] = _safe_next(body) or "/members"
+        return with_cookies(json_response(data), [cookie])
+    return see_other(_safe_next(body) or "/members", [cookie])
 
 
 @router.post("/api/members/auth/register")
@@ -127,7 +144,7 @@ async def member_register(request: Request):
     def back(code: str):
         if as_json:
             return error_response(400, code, code)
-        return see_other(f"/members/register?e={code}&name={quote(raw_name[:60])}&phone={quote(raw_phone[:20])}")
+        return see_other(f"/members/register?e={code}&name={quote(raw_name[:60])}&phone={quote(raw_phone[:20])}{_next_qs(body)}")
 
     name = normalize_name(raw_name)
     if not name:
@@ -169,8 +186,10 @@ async def member_register(request: Request):
     cookie = security.build_cookie(security.cookie_name("member", context), token, context, config.MEMBER_SESSION_SECONDS)
     if as_json:
         session = await security.find_auth_session("member", token)
-        return with_cookies(json_response(_member_json(session["id"] if session else 0, member_doc)), [cookie])
-    return see_other("/members?ok=welcome", [cookie])
+        data = _member_json(session["id"] if session else 0, member_doc)
+        data["redirect"] = _safe_next(body) or "/members"
+        return with_cookies(json_response(data), [cookie])
+    return see_other(_safe_next(body) or "/members?ok=welcome", [cookie])
 
 
 @router.post("/api/members/auth/logout")

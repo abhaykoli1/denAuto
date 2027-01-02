@@ -120,14 +120,15 @@ export function MemberShell({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       <header className="sticky top-0 z-30 border-b border-coffee-900/5 bg-cream-50/80 backdrop-blur-xl">
-        <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
-          <div className="min-w-0">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 pb-3 pt-4">
+          <span aria-hidden />
+          <div className="flex min-w-0 flex-col items-center text-center">
             <Wordmark imgClassName="h-10" />
             <p className="mt-0.5 truncate text-sm text-coffee-500">
               Hi, <span className="font-display text-base font-semibold text-coffee-900">{firstName}</span>
             </p>
           </div>
-          <form method="post" action="/api/members/auth/logout">
+          <form method="post" action="/api/members/auth/logout" className="justify-self-end">
             <input type="hidden" name={CSRF_FIELD} value={csrf} />
             <button type="submit" className="btn btn-outline-dark btn-sm !min-h-10 !rounded-full !px-3" aria-label="Log out">
               <Icon name="logout" className="h-4 w-4" />

@@ -21,6 +21,14 @@ export interface TablePricing {
   max_players: number;
 }
 
+export interface GameSlot {
+  memberId: number | null;
+  name: string;
+  isPayer: boolean;
+  isYou?: boolean;
+  joinedAt?: string | null;
+}
+
 export interface LiveGame {
   sessionId: number;
   memberId?: number;
@@ -33,6 +41,8 @@ export interface LiveGame {
   creditPaise?: number;
   billSoFarPaise: number;
   playerCount: number;
+  isPayer?: boolean;
+  slots?: GameSlot[];
   segments: RateSegmentView[];
   kind: string;
   tournamentId?: number | null;
@@ -100,6 +110,11 @@ export interface MemberRunningGame {
   ratePerMinPaise: number;
   hourlyRatePaise: number;
   playerCount: number;
+  isPayer: boolean;
+  slots: GameSlot[];
+  memberId: number;
+  memberName: string;
+  creditPaise?: number;
   segments: RateSegmentView[];
   kind: string;
   tournamentId: number | null;

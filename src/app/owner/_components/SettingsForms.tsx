@@ -7,6 +7,7 @@ import { effectiveRatePerMin, isValidMinBalance, isValidRatePerMin } from "@/lib
 import { formatPaiseShort, paiseToInputValue, parseRupeesToPaise } from "@/lib/money";
 import type { GameType } from "@/lib/services/games";
 import { ownerApi } from "./api";
+import { TableQrButton } from "./TableQrButton";
 
 type Message = { tone: "success" | "error"; text: string } | null;
 
@@ -289,6 +290,7 @@ function TableRow({
         <span className="text-xs text-ink-soft">
           {formatPaiseShort(table.effectiveRatePerMinPaise)}/min · light {table.lightOn ? "on" : "off"} · {table.gameName ?? "No game"}
         </span>
+        <TableQrButton tableId={table.id} tableName={table.name} gameName={table.gameName} />
         <button type="button" className="btn btn-outline-light btn-sm" onClick={() => setShowPricing((v) => !v)} aria-expanded={showPricing}>
           {showPricing ? "Hide rate" : "Rate & light"}
         </button>

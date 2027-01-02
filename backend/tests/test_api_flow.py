@@ -291,3 +291,134 @@ def test_multi_game_flow():
         r = client.post("/api/games/start", json={"tableId": ah_table_id, "playerCount": 2}, headers=mh)
         assert r.status_code == 400, r.text
         assert r.json()["error"] == "game_unavailable"
+
+
+def _slot_member(client, phone, name, request_id):
+    r = client.post(
+        "/api/members/auth/register",
+        json={"name": name, "phone": phone, "password": "password123", "confirm": "password123"},
+        headers=csrf_headers(),
+    )
+    assert r.status_code == 200, r.text
+    member = r.json()["member"]
+    headers = session_headers(r, f"member:{r.json()['sessionId']}")
+    oheaders = owner_login(client)
+    r = client.post(
+        "/api/owner/credit",
+        json={"memberId": member["id"], "amountRupees": "500", "requestId": request_id},
+        headers=oheaders,
+    )
+    assert r.status_code == 200, r.text
+    return member, headers
+
+
+def test_qr_slot_join_flow():
+    """QR join: first scanner starts the timing (slot 1), later scans take the
+    next slots up to the game's max; leave/remove free a slot; payer pays."""
+    with TestClient(app) as client:
+        oheaders = owner_login(client)
+        tables = client.get("/api/tables/live").json()
+        pool = [t for t in tables if t["gameName"] == "Pool"][0]
+        assert pool["maxPlayers"] == 4
+
+        members = {}
+        headers = {}
+        for key, phone, name in [
+            ("A", "9876543881", "Slot Alpha"),
+            ("B", "9876543882", "Slot Bravo"),
+            ("C", "9876543883", "Slot Charlie"),
+            ("D", "9876543884", "Slot Delta"),
+            ("E", "9876543885", "Slot Echo"),
+        ]:
+            members[key], headers[key] = _slot_member(client, phone, name, f"slot-topup-{key}-1")
+
+        def live_game():
+            ts = client.get("/api/tables/live", headers=oheaders).json()
+            return [t for t in ts if t["id"] == pool["id"]][0]["game"]
+
+        # Slot 1: A scans the QR on a free table -> game starts, light on, ₹4/min
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["A"])
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "started"
+        assert r.json()["slot"] == 1
+        session_id = r.json()["sessionId"]
+        game = live_game()
+        assert game["ratePerMinPaise"] == 400
+        assert [s["name"] for s in game["slots"]] == ["Slot Alpha"]
+        assert game["slots"][0]["isPayer"] is True
+
+        # Slot 2: B scans -> joined, still base rate (2 base players)
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["B"])
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "joined" and r.json()["slot"] == 2
+        game = live_game()
+        assert game["ratePerMinPaise"] == 400
+        assert [s["name"] for s in game["slots"]] == ["Slot Alpha", "Slot Bravo"]
+
+        # Slot 3: C scans -> extra player charge kicks in for the payer (₹5/min)
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["C"])
+        assert r.json()["slot"] == 3
+        assert live_game()["ratePerMinPaise"] == 500
+
+        # Slot 4: D scans -> table full at the game's max (4)
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["D"])
+        assert r.json()["slot"] == 4
+        assert live_game()["ratePerMinPaise"] == 600
+
+        # Slot 5: E scans -> rejected, table full
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["E"])
+        assert r.status_code == 400, r.text
+        assert r.json()["error"] == "table_full"
+
+        # B scans again -> already joined (idempotent), nothing changes
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["B"])
+        assert r.json()["status"] == "already_joined" and r.json()["slot"] == 2
+        assert live_game()["playerCount"] == 4
+
+        # B sees the game as a slot member (not the payer); A sees themselves as payer
+        mine_b = client.get("/api/members/me/running-game", headers=headers["B"]).json()
+        assert mine_b["isPayer"] is False
+        assert [s["name"] for s in mine_b["slots"]] == ["Slot Alpha", "Slot Bravo", "Slot Charlie", "Slot Delta"]
+        assert [s.get("isYou") for s in mine_b["slots"]] == [False, True, False, False]
+        mine_a = client.get("/api/members/me/running-game", headers=headers["A"]).json()
+        assert mine_a["isPayer"] is True
+
+        # B leaves -> slot frees, rate drops back
+        r = client.post("/api/games/leave", json={}, headers=headers["B"])
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "left"
+        game = live_game()
+        assert game["playerCount"] == 3 and game["ratePerMinPaise"] == 500
+        assert client.get("/api/members/me/running-game", headers=headers["B"]).json() is None
+
+        # Payer A removes C from their slot
+        r = client.post(f"/api/games/{session_id}/slots/remove", json={"memberId": members["C"]["id"]}, headers=headers["A"])
+        assert r.status_code == 200, r.text
+        assert r.json()["playerCount"] == 2
+        assert live_game()["ratePerMinPaise"] == 400
+
+        # E can now take the free slot
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["E"])
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "joined" and r.json()["slot"] == 3
+
+        # Payer stops: only A is charged; B/C/D/E balances untouched
+        r = client.post("/api/games/stop", json={"sessionId": session_id}, headers=headers["A"])
+        assert r.status_code == 200, r.text
+        amount = r.json()["bill"]["amountPaise"]
+        assert amount >= 400
+        balances = {k: client.get("/api/members/me", headers=headers[k]).json()["creditPaise"] for k in "ABCDE"}
+        assert balances["A"] == 50_000 - amount
+        assert balances["B"] == balances["C"] == balances["D"] == balances["E"] == 50_000
+
+        # After the stop, the next scan starts a fresh game with that member as payer
+        r = client.post("/api/games/join", json={"tableId": pool["id"]}, headers=headers["E"])
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "started" and r.json()["slot"] == 1
+        assert r.json()["sessionId"] != session_id
+        mine_e = client.get("/api/members/me/running-game", headers=headers["E"]).json()
+        assert mine_e["isPayer"] is True
+        assert [s["name"] for s in mine_e["slots"]] == ["Slot Echo"]
+
+        # clean up so other tests start from a free table
+        client.post("/api/owner/stop", json={"sessionId": r.json()["sessionId"]}, headers=oheaders)

@@ -22,6 +22,12 @@ browser only ever talks to one origin.
   switch. Seed games: Snooker, Pool, PlayStation, Chess Board, Carrom. Each
   table is assigned one game; members see tables grouped by game ("Pool —
   from ₹4/min · 1 of 2 free"). Bills and the live board show the game name.
+- **QR table joins.** Every table has a QR code (owner Settings → Tables →
+  QR, print/download) to stick by the table. A member scans it, logs in and
+  takes the next slot: the first scanner starts the table's timing and pays;
+  later scanners join as named slots up to the game's max players (6 for
+  Snooker). Slots beyond the base-player count add the extra-player charge
+  to the payer's per-minute rate. Members can leave their slot anytime.
 - **Per-table rates with optional extra-player charges.** Pricing resolves
   **table override → its game's rate → club default** (₹5/min for 2 players,
   +₹1/min per extra player). Each table can override its base rate,

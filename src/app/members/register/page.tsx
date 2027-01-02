@@ -12,8 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Create account" };
 
 export default async function MemberRegisterPage({ searchParams }: { searchParams: SearchParams }) {
-  if (await getMemberAuth()) redirect("/members");
   const params = await searchParams;
+  const rawNext = one(params.next);
+  const next = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  if (await getMemberAuth()) redirect(next ?? "/members");
   const error = errorMessage(one(params.e));
   const token = await csrfToken();
 
@@ -24,7 +26,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
       footer={
         <>
           Already a member?{" "}
-          <Link href="/members/login" className="font-semibold text-brand-500 underline-offset-4 hover:underline">
+          <Link href={next ? `/members/login?next=${encodeURIComponent(next)}` : "/members/login"} className="font-semibold text-brand-500 underline-offset-4 hover:underline">
             Log in
           </Link>
         </>
@@ -34,6 +36,7 @@ export default async function MemberRegisterPage({ searchParams }: { searchParam
 
       <form method="post" action="/api/members/auth/register" className="space-y-4">
         <input type="hidden" name={CSRF_FIELD} value={token} />
+        {next && <input type="hidden" name="next" value={next} />}
         <div>
           <label htmlFor="name" className="label-dark">
             Your name
