@@ -20,7 +20,10 @@ export type IconName =
   | "x"
   | "cup"
   | "trophy"
-  | "bulb";
+  | "bulb"
+  | "gamepad"
+  | "chess"
+  | "target";
 
 const PATHS: Record<IconName, ReactNode> = {
   tables: (
@@ -117,6 +120,26 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.2 1.1 2.2h5c0-1 .5-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
     </>
   ),
+  gamepad: (
+    <>
+      <rect x="2.5" y="7.5" width="19" height="10" rx="5" />
+      <path d="M8 11v3M6.5 12.5h3" />
+      <path d="M15.5 11.500h.01M18 14.500h.01" />
+    </>
+  ),
+  chess: (
+    <>
+      <path d="M12 3a2.6 2.6 0 0 1 2.6 2.6c0 1.5-1.2 2.4-1.8 3.4h-1.6c-.6-1-1.8-1.9-1.8-3.4A2.6 2.6 0 0 1 12 3z" />
+      <path d="M9.8 10.5h4.4l.7 3.5H9.1zM8 18.5h8M9.3 14h5.4l.8 4.5H8.5z" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {
@@ -134,4 +157,13 @@ export function Icon({ name, className = "h-5 w-5" }: { name: IconName; classNam
       {PATHS[name]}
     </svg>
   );
+}
+
+/** Icon for a game type name (Pool, Snooker, PlayStation, Chess…); falls back to a table. */
+export function gameIconFor(gameName: string | null | undefined): IconName {
+  const name = (gameName ?? "").toLowerCase();
+  if (name.includes("playstation") || name.includes("ps5") || name.includes("console") || name.includes("xbox") || name.includes("gamepad")) return "gamepad";
+  if (name.includes("chess")) return "chess";
+  if (name.includes("pool")) return "target";
+  return "tables";
 }

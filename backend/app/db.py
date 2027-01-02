@@ -58,6 +58,9 @@ async def create_indexes(db) -> None:
     specs = [
         ("members", [("phone", 1)], {"unique": True}),
         ("tables", [("name", 1)], {"unique": True}),
+        ("games", [("name", 1)], {"unique": True}),
+        ("games", [("sort_order", 1), ("id", 1)], {}),
+        ("tables", [("game_id", 1)], {}),
         ("transactions", [("idempotency_key", 1)], {"unique": True, "sparse": True}),
         ("auth_sessions", [("token_hash", 1)], {"unique": True}),
         ("counter", [("_id", 1)], {}),

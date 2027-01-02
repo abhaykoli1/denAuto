@@ -69,10 +69,10 @@ export function AuthShell({
 }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-6">
-      <Link href="/" className="self-start rounded-lg">
-        <Wordmark />
+      <Link href="/" className="self-center rounded-lg">
+        <Wordmark imgClassName="h-10" />
       </Link>
-      <TableHero className="rise mt-6 w-full drop-shadow-[0_22px_26px_rgba(120,72,20,0.28)]" />
+      <TableHero className="rise mt-6 w-full drop-shadow-[0_22px_28px_rgba(232,35,42,0.35)]" />
       <div className="rise rise-2 mt-7">
         <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-pretty text-coffee-500">{subtitle}</p>
@@ -122,7 +122,7 @@ export function MemberShell({
       <header className="sticky top-0 z-30 border-b border-coffee-900/5 bg-cream-50/80 backdrop-blur-xl">
         <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
           <div className="min-w-0">
-            <Wordmark />
+            <Wordmark imgClassName="h-10" />
             <p className="mt-0.5 truncate text-sm text-coffee-500">
               Hi, <span className="font-display text-base font-semibold text-coffee-900">{firstName}</span>
             </p>
@@ -142,7 +142,7 @@ export function MemberShell({
         aria-label="Members"
         className="fixed inset-x-0 bottom-0 z-20 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[1.75rem] border border-coffee-900/10 bg-white/85 p-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[1.75rem] border border-white/10 bg-[#17171a]/90 p-1.5 shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl">
           <NavItem href="/members" icon="tables" label="Tables" active={active === "tables"} />
           <NavItem href="/members/cafe" icon="cup" label="Cafe" active={active === "cafe"} />
           <NavItem href="/members/tournaments" icon="trophy" label="Tourney" active={active === "tournaments"} />

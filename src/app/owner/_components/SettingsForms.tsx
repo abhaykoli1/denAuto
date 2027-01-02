@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Notice } from "@/components/Notice";
 import { effectiveRatePerMin, isValidMinBalance, isValidRatePerMin } from "@/lib/billing";
 import { formatPaiseShort, paiseToInputValue, parseRupeesToPaise } from "@/lib/money";
+import type { GameType } from "@/lib/services/games";
 import { ownerApi } from "./api";
 
 type Message = { tone: "success" | "error"; text: string } | null;
@@ -194,6 +195,8 @@ export function RateForm({ settings, csrf }: { settings: ClubSettingsFormValue; 
 export interface TableItem {
   id: number;
   name: string;
+  gameId: number | null;
+  gameName: string | null;
   isActive: boolean;
   inUse: boolean;
   lightOn: boolean;
@@ -216,10 +219,12 @@ function overrideInput(value: number | null): string {
 
 function TableRow({
   table,
+  games,
   csrf,
   onResult,
 }: {
   table: TableItem;
+  games: GameType[];
   csrf: string;
   onResult: (message: Message) => void;
 }) {
@@ -234,6 +239,7 @@ function TableRow({
   const [maxPlayers, setMaxPlayers] = useState(table.maxPlayersOverride === null ? "" : String(table.maxPlayersOverride));
   const [deviceId, setDeviceId] = useState(table.lightDeviceId ?? "");
   const [lightEnabled, setLightEnabled] = useState(table.lightEnabled);
+  const [gameId, setGameId] = useState(table.gameId === null ? "" : String(table.gameId));
   const trimmed = name.trim();
   const dirty = trimmed.length > 0 && trimmed !== table.name;
 
@@ -254,6 +260,7 @@ function TableRow({
         extraPlayerChargeEnabled: extraEnabled === "club" ? null : extraEnabled === "on",
         basePlayers: basePlayers.trim() === "" ? null : Number(basePlayers),
         maxPlayers: maxPlayers.trim() === "" ? null : Number(maxPlayers),
+        gameId: gameId === "" ? null : Number(gameId),
         lightDeviceId: deviceId.trim() === "" ? null : deviceId.trim(),
         lightEnabled,
       },
@@ -280,7 +287,7 @@ function TableRow({
           {table.inUse ? "In use" : table.isActive ? "Open" : "Closed"}
         </span>
         <span className="text-xs text-ink-soft">
-          {formatPaiseShort(table.effectiveRatePerMinPaise)}/min · light {table.lightOn ? "on" : "off"}
+          {formatPaiseShort(table.effectiveRatePerMinPaise)}/min · light {table.lightOn ? "on" : "off"} · {table.gameName ?? "No game"}
         </span>
         <button type="button" className="btn btn-outline-light btn-sm" onClick={() => setShowPricing((v) => !v)} aria-expanded={showPricing}>
           {showPricing ? "Hide rate" : "Rate & light"}
@@ -305,7 +312,7 @@ function TableRow({
         <div className="mt-3 rounded-xl border border-paper-line bg-paper-sunk p-3">
           <p className="text-sm text-ink-soft">
             Effective now: {formatPaiseShort(table.effectiveRatePerMinPaise)}/min base (+{formatPaiseShort(table.effectiveExtraPerMinPaise)}/min per extra
-            player), base {table.effectiveBasePlayers} players, max {table.effectiveMaxPlayers}. Leave a field blank to use the club rate.
+            player), base {table.effectiveBasePlayers} players, max {table.effectiveMaxPlayers}. Leave a field blank to use the game&rsquo;s rate (or the club rate when no game is assigned).
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <div>
@@ -333,6 +340,19 @@ function TableRow({
               <input id={`maxp-${table.id}`} className="field-light" inputMode="numeric" placeholder="Club" value={maxPlayers} onChange={(e) => setMaxPlayers(e.target.value)} />
             </div>
             <div>
+              <label className="label-light" htmlFor={`game-${table.id}`}>Game on this table</label>
+              <select id={`game-${table.id}`} className="field-light" value={gameId} onChange={(e) => setGameId(e.target.value)}>
+                <option value="">No game assigned</option>
+                {games
+                  .filter((g) => g.isActive || g.id === table.gameId)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
               <label className="label-light" htmlFor={`device-${table.id}`}>Light device ID</label>
               <input id={`device-${table.id}`} className="field-light" placeholder="relay-1" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} />
             </div>
@@ -354,10 +374,11 @@ function TableRow({
 }
 
 /** Add, rename, open/close tables and manage each table's own per-minute rate + light. */
-export function TablesManager({ tables, csrf }: { tables: TableItem[]; csrf: string }) {
+export function TablesManager({ tables, games, csrf }: { tables: TableItem[]; games: GameType[]; csrf: string }) {
   const router = useRouter();
   const [newName, setNewName] = useState("");
   const [newRate, setNewRate] = useState("");
+  const [newGameId, setNewGameId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
 
@@ -374,12 +395,13 @@ export function TablesManager({ tables, csrf }: { tables: TableItem[]; csrf: str
     const result = await ownerApi<{ ok: true }>("/api/owner/tables", {
       method: "POST",
       csrf,
-      body: { name, ...(newRate.trim() ? { ratePerMinRupees: newRate.trim() } : {}) },
+      body: { name, ...(newRate.trim() ? { ratePerMinRupees: newRate.trim() } : {}), ...(newGameId ? { gameId: Number(newGameId) } : {}) },
     });
     setBusy(false);
     if (result.ok) {
       setNewName("");
       setNewRate("");
+      setNewGameId("");
     }
     handleResult(result.ok ? { tone: "success", text: `${name} added.` } : { tone: "error", text: result.message });
   }
@@ -391,7 +413,7 @@ export function TablesManager({ tables, csrf }: { tables: TableItem[]; csrf: str
       ) : (
         <ul className="divide-y divide-paper-line">
           {tables.map((table) => (
-            <TableRow key={`${table.id}:${table.name}:${table.isActive}`} table={table} csrf={csrf} onResult={handleResult} />
+            <TableRow key={`${table.id}:${table.name}:${table.isActive}:${table.gameId ?? 0}`} table={table} games={games} csrf={csrf} onResult={handleResult} />
           ))}
         </ul>
       )}
@@ -406,6 +428,21 @@ export function TablesManager({ tables, csrf }: { tables: TableItem[]; csrf: str
             Add a table
           </label>
           <input id="new-table" className="field-light" maxLength={30} placeholder="Table 7" value={newName} onChange={(event) => setNewName(event.target.value)} />
+        </div>
+        <div className="w-44">
+          <label htmlFor="new-table-game" className="label-light">
+            Game
+          </label>
+          <select id="new-table-game" className="field-light" value={newGameId} onChange={(event) => setNewGameId(event.target.value)}>
+            <option value="">No game assigned</option>
+            {games
+              .filter((g) => g.isActive)
+              .map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+          </select>
         </div>
         <div className="w-36">
           <label htmlFor="new-table-rate" className="label-light">

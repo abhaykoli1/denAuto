@@ -16,9 +16,15 @@ browser only ever talks to one origin.
   started minute counts (minimum 1). The rate is locked at game start, and a
   game auto-stops at the exact moment the member's credit can no longer pay
   for the next minute — a bill can never exceed the balance.
-- **Per-table rates with optional extra-player charges.** Default club pricing:
-  **₹5/minute for 2 players, +₹1/minute for each additional player**
-  (3 players = ₹6/min, 4 = ₹7/min…). Each table can override its base rate,
+- **Multiple games (Pool, Snooker, PlayStation, Chess Board, any game).**
+  The owner Settings page has a **Games** section: add any game with its own
+  per-minute price, extra-player charge, base/max players and an on/off
+  switch. Seed games: Snooker, Pool, PlayStation, Chess Board, Carrom. Each
+  table is assigned one game; members see tables grouped by game ("Pool —
+  from ₹4/min · 1 of 2 free"). Bills and the live board show the game name.
+- **Per-table rates with optional extra-player charges.** Pricing resolves
+  **table override → its game's rate → club default** (₹5/min for 2 players,
+  +₹1/min per extra player). Each table can override its base rate,
   its extra-player rate, whether the extra-player charge applies at all, its
   base/max player counts. Rates are managed from the owner Settings page.
   Players can be added/removed mid-game; the bill is computed per minute from

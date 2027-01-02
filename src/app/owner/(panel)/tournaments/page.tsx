@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/format";
 import { formatPaise } from "@/lib/money";
 import { csrfToken, requireOwner } from "@/lib/security/auth";
 import { CSRF_FIELD } from "@/lib/security/constants";
+import { listGameTypes } from "@/lib/services/games";
 import { listTournaments } from "@/lib/services/tournaments";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export default async function OwnerTournamentsPage({
   const params = await searchParams;
   const code = Array.isArray(params.e) ? params.e[0] : params.e;
   const error = code ? (ERRORS[code] ?? ERRORS.server) : null;
-  const [tournaments, token] = await Promise.all([listTournaments(), csrfToken(auth.csrfBinding)]);
+  const [tournaments, games, token] = await Promise.all([listTournaments(), listGameTypes(), csrfToken(auth.csrfBinding)]);
 
   return (
     <div className="space-y-6">
@@ -61,7 +62,7 @@ export default async function OwnerTournamentsPage({
                   <span className="eyebrow flex-none rounded-full border border-paper-line px-2.5 py-1 text-ink-soft">{t.status}</span>
                 </div>
                 <p className="mt-1 text-sm text-ink-soft">
-                  {t.format === "knockout" ? "Knockout" : "League"} · {t.entryCount}/{t.maxPlayers} entered · entry{" "}
+                  {t.format === "knockout" ? "Knockout" : "League"} · {t.gameType} · {t.entryCount}/{t.maxPlayers} entered · entry{" "}
                   {t.entryFeePaise > 0 ? formatPaise(t.entryFeePaise) : "free"}
                   {t.prizePaise > 0 ? ` · prize ${formatPaise(t.prizePaise)}` : ""}
                   {t.scheduledAt ? ` · ${formatDateTime(t.scheduledAt)}` : ""}
@@ -89,6 +90,19 @@ export default async function OwnerTournamentsPage({
               <select id="t-format" name="format" className="field-light">
                 <option value="knockout">Knockout (single elimination)</option>
                 <option value="league">League (round-robin, 3 pts per win)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="t-game" className="label-light">Game</label>
+              <select id="t-game" name="gameType" className="field-light" defaultValue="">
+                <option value="">Snooker (default)</option>
+                {games
+                  .filter((g) => g.isActive)
+                  .map((g) => (
+                    <option key={g.id} value={g.name}>
+                      {g.name}
+                    </option>
+                  ))}
               </select>
             </div>
             <div>

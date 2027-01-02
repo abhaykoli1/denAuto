@@ -13,7 +13,7 @@ from ..billing import (
     is_valid_rate_per_min,
 )
 from ..db import col
-from ..services.common import get_settings, iso, next_id, now_utc, settings_view, write_log
+from ..services.common import game_view, get_settings, iso, list_game_types, next_id, now_utc, settings_view, write_log
 from ..services.credits import add_credit
 from ..services.lights import set_light
 from ..services.games import settle_game
@@ -369,6 +369,11 @@ async def create_table_endpoint(request: Request):
     fields, ferr = _pricing_from_body(body, partial=False)
     if ferr:
         return ferr
+    game_id_val = parse_id(body.get("gameId") or body.get("game_id"))
+    if body.get("gameId") is not None and not game_id_val:
+        return error_response(400, "invalid_game", "Pick a valid game for this table.")
+    if game_id_val and not await col("games").find_one({"id": game_id_val}):
+        return error_response(400, "invalid_game", "Pick a valid game for this table.")
     count = await col("tables").count_documents({})
     if count >= MAX_TABLES:
         return error_response(400, "too_many_tables", "The club already has the maximum number of tables.")
@@ -387,6 +392,7 @@ async def create_table_endpoint(request: Request):
         "extra_player_charge_enabled": fields.get("extra_player_charge_enabled"),
         "base_players": fields.get("base_players"),
         "max_players": fields.get("max_players"),
+        "game_id": game_id_val,
         "light_device_id": fields.get("light_device_id"),
         "light_enabled": fields.get("light_enabled", True),
         "light_on": False,
@@ -417,6 +423,12 @@ async def update_table_endpoint(request: Request):
     fields, ferr = _pricing_from_body(body, partial=True, current=table)
     if ferr:
         return ferr
+    if "gameId" in body or "game_id" in body:
+        gid = parse_id(body.get("gameId") or body.get("game_id"))
+        if body.get("gameId") is not None or body.get("game_id") is not None:
+            if not gid or not await col("games").find_one({"id": gid}):
+                return error_response(400, "invalid_game", "Pick a valid game for this table.")
+            fields["game_id"] = gid
     if "name" in body:
         name = clean_text(body.get("name"), 30)
         if not name:
@@ -479,3 +491,130 @@ async def light_events(request: Request):
         for d in docs
     ]
     return json_response({"rows": rows})
+
+
+# --- game types (Pool, Snooker, PlayStation, Chess, ...) ---------------------
+
+def _game_fields_from_body(body: dict, *, creating: bool, current: dict | None = None):
+    """Returns (fields_dict, error_response|None). Pricing fields are concrete (not overrides)."""
+    fields: dict = {}
+    current = current or {}
+
+    if creating or "name" in body:
+        name = clean_text(body.get("name"), 40)
+        if not name:
+            return None, error_response(400, "invalid_name", "Give the game a name of 1 to 40 characters.")
+        fields["name"] = name
+    if "description" in body:
+        fields["description"] = clean_text(body.get("description"), 200) or None
+
+    def rate_field(form_rupees, form_paise, doc_field, validator, code):
+        if form_paise in body or form_rupees in body:
+            raw_paise = body.get(form_paise)
+            if isinstance(raw_paise, int) and not isinstance(raw_paise, bool):
+                value = raw_paise
+            else:
+                value = parse_rupees_to_paise(body.get(form_rupees)) if isinstance(body.get(form_rupees), str) else None
+            if value is None or not validator(value):
+                return error_response(400, code, "Enter rates in rupees per minute, for example 5 or 1.50.")
+            fields[doc_field] = value
+        return None
+
+    err = rate_field("ratePerMinRupees", "ratePerMinPaise", "rate_per_min_paise", is_valid_rate_per_min, "invalid_rate")
+    if err:
+        return None, err
+    err = rate_field("extraPlayerRatePerMinRupees", "extraPlayerRatePerMinPaise", "extra_player_rate_per_min_paise", is_valid_extra_rate, "invalid_extra_rate")
+    if err:
+        return None, err
+    if "extraPlayerChargeEnabled" in body:
+        fields["extra_player_charge_enabled"] = bool(body["extraPlayerChargeEnabled"])
+    if fields.get("extra_player_rate_per_min_paise") == 0 and "extraPlayerChargeEnabled" not in body:
+        fields["extra_player_charge_enabled"] = False
+    for form_name, doc_name in (("basePlayers", "base_players"), ("maxPlayers", "max_players")):
+        if form_name in body:
+            v = parse_int_field(body, form_name)
+            if v is None or v < 1 or v > LIMITS["max_players_cap"]:
+                return None, error_response(400, "invalid_players", "Player counts must be between 1 and 20.")
+            fields[doc_name] = v
+    if "isActive" in body:
+        fields["is_active"] = bool(body["isActive"])
+    if "sortOrder" in body:
+        v = parse_int_field(body, "sortOrder")
+        if v is None or v < 0 or v > 999:
+            return None, error_response(400, "invalid_sort", "Sort order must be between 0 and 999.")
+        fields["sort_order"] = v
+
+    merged_base = fields.get("base_players", current.get("base_players", 2))
+    merged_max = fields.get("max_players", current.get("max_players", 6))
+    if merged_max < merged_base:
+        return None, error_response(400, "invalid_players", "Maximum players cannot be less than base players.")
+    return fields, None
+
+
+async def _game_name_clash(name: str, exclude_id: int | None = None) -> bool:
+    async for g in col("games").find({}, {"name": 1, "id": 1}):
+        if g["id"] != exclude_id and (g.get("name") or "").strip().lower() == name.strip().lower():
+            return True
+    return False
+
+
+@router.post("/api/owner/games")
+async def create_game_endpoint(request: Request):
+    body = await parse_body(request)
+    auth, err = await _guard(request, body, mutation=True)
+    if err:
+        return err
+    fields, ferr = _game_fields_from_body(body, creating=True)
+    if ferr:
+        return ferr
+    if await _game_name_clash(fields["name"]):
+        return error_response(400, "name_taken", "Another game already has that name.")
+    settings = await get_settings()
+    if "sort_order" not in fields:
+        max_sort = 0
+        async for g in col("games").find({}, {"sort_order": 1}):
+            max_sort = max(max_sort, int(g.get("sort_order", 0)))
+        fields["sort_order"] = max_sort + 1
+    doc = {
+        "id": await next_id("games"),
+        "name": fields["name"],
+        "description": fields.get("description"),
+        "rate_per_min_paise": fields.get("rate_per_min_paise", int(settings["rate_per_min_paise"])),
+        "extra_player_rate_per_min_paise": fields.get("extra_player_rate_per_min_paise", int(settings["extra_player_rate_per_min_paise"])),
+        "extra_player_charge_enabled": fields.get("extra_player_charge_enabled", bool(settings["extra_player_charge_enabled"])),
+        "base_players": fields.get("base_players", int(settings["base_players"])),
+        "max_players": fields.get("max_players", int(settings["max_players"])),
+        "is_active": fields.get("is_active", True),
+        "sort_order": fields["sort_order"],
+        "created_at": now_utc(),
+    }
+    try:
+        await col("games").insert_one(doc)
+    except Exception:
+        return error_response(400, "name_taken", "Another game already has that name.")
+    await write_log({"actor": "owner", "action": "game.created", "message": f"Game \"{doc['name']}\" added at {_fmt_short(doc['rate_per_min_paise'])}/min", "meta": {"gameId": doc["id"]}, "ip": client_ip(request.headers)})
+    return json_response({"ok": True, "id": doc["id"], "game": game_view(doc, 0)})
+
+
+@router.patch("/api/owner/games/{game_id}")
+async def update_game_endpoint(game_id: int, request: Request):
+    body = await parse_body(request)
+    auth, err = await _guard(request, body, mutation=True)
+    if err:
+        return err
+    game = await col("games").find_one({"id": game_id})
+    if not game:
+        return error_response(404, "not_found", "That game no longer exists.")
+    fields, ferr = _game_fields_from_body(body, creating=False, current=game)
+    if ferr:
+        return ferr
+    if "name" in fields and fields["name"] != game.get("name") and await _game_name_clash(fields["name"], exclude_id=game_id):
+        return error_response(400, "name_taken", "Another game already has that name.")
+    changes = [k for k, v in fields.items() if game.get(k) != v]
+    if changes:
+        await col("games").update_one({"id": game_id}, {"$set": fields})
+        fresh = await col("games").find_one({"id": game_id})
+        await write_log({"actor": "owner", "action": "game.updated", "message": f"Game \"{game['name']}\" updated ({', '.join(changes)})", "meta": {"gameId": game_id, "fields": changes}, "ip": client_ip(request.headers)})
+        game = fresh
+    count = await col("tables").count_documents({"game_id": game_id})
+    return json_response({"ok": True, "id": game_id, "game": game_view(game, count)})
