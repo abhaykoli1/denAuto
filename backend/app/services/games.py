@@ -41,6 +41,72 @@ def _minutes_label(minutes: int) -> str:
     return f"{h} h" if m == 0 else f"{h} h {m} min"
 
 
+def _synced_slots(session: dict, payer_name: str = "") -> list[dict]:
+    """Session slots [{member_id, name, joined_at}]; synthesizes the payer (and any
+    anonymous players) for legacy/tournament sessions created before slots existed."""
+    payer_id = session.get("member_id")
+    slots = []
+    for s in session.get("slots") or []:
+        slots.append(
+            {
+                "member_id": s.get("member_id"),
+                "name": s.get("name") or "",
+                "joined_at": s.get("joined_at") or session.get("started_at"),
+            }
+        )
+    if not any(s["member_id"] == payer_id for s in slots):
+        slots.insert(0, {"member_id": payer_id, "name": payer_name, "joined_at": session.get("started_at")})
+    target = int(session.get("player_count") or len(slots) or 1)
+    while len(slots) < target:
+        slots.append({"member_id": None, "name": f"Player {len(slots) + 1}", "joined_at": session.get("started_at")})
+    return slots
+
+
+def _slot_view(slot: dict, *, payer_id, viewer_id=None) -> dict:
+    return {
+        "memberId": slot.get("member_id"),
+        "name": slot.get("name") or "",
+        "isPayer": slot.get("member_id") == payer_id,
+        "isYou": viewer_id is not None and slot.get("member_id") == viewer_id,
+        "joinedAt": iso(slot.get("joined_at")),
+    }
+
+
+async def _apply_slots(session: dict, new_slots: list[dict], *, actor: str, ip: str | None = None, message: str | None = None):
+    """Persist a new slot list: player_count = len(slots) and a new rate segment from now."""
+    pricing = session.get("pricing") or {}
+    new_count = len(new_slots)
+    rate = (
+        effective_rate_per_min(
+            base_rate_per_min_paise=int(pricing.get("base_rate_per_min_paise", 0)),
+            extra_player_rate_per_min_paise=int(pricing.get("extra_player_rate_per_min_paise", 0)),
+            extra_player_charge_enabled=bool(pricing.get("extra_player_charge_enabled", True)),
+            base_players=int(pricing.get("base_players", 2)),
+            player_count=new_count,
+        )
+        if session.get("billable", True)
+        else 0
+    )
+    segments = list(session["segments"]) + [{"from_at": now_utc(), "player_count": new_count, "rate_per_min_paise": rate}]
+    updated = await col("sessions").find_one_and_update(
+        {"id": session["id"], "status": "running"},
+        {"$set": {"player_count": new_count, "slots": new_slots, "segments": segments}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if updated and message:
+        await write_log(
+            {
+                "actor": actor,
+                "action": "game.players_changed",
+                "member_id": session["member_id"],
+                "message": message.replace("{rate}", _fmt_paise(rate)),
+                "meta": {"sessionId": session["id"], "playerCount": new_count, "ratePerMinPaise": rate},
+                "ip": ip,
+            }
+        )
+    return updated
+
+
 async def _charge_transaction(member_id: int, amount_paise: int, balance_after: int, session_id: int) -> None:
     await col("transactions").insert_one(
         {
@@ -68,7 +134,9 @@ async def start_game(*, member_id: int, table_id: int, player_count: int | None 
     if not member:
         return (False, "member_not_found")
 
-    running = await col("sessions").find_one({"member_id": member_id, "status": "running"})
+    running = await col("sessions").find_one(
+        {"status": "running", "$or": [{"member_id": member_id}, {"slots.member_id": member_id}]}
+    )
     if running:
         if running["table_id"] == table_id and kind == "game":
             return (True, running)  # device double-tap on Start is not an error
@@ -115,6 +183,8 @@ async def start_game(*, member_id: int, table_id: int, player_count: int | None 
         "tournament_id": tournament_id,
         "tournament_match_id": tournament_match_id,
         "player_count": players,
+        "slots": [{"member_id": member_id, "name": member["name"], "joined_at": started}]
+        + [{"member_id": None, "name": f"Player {i}", "joined_at": started} for i in range(2, players + 1)],
         "pricing": pricing,
         "segments": [{"from_at": started, "player_count": players, "rate_per_min_paise": rate if billable else 0}],
         "started_at": started,
@@ -282,7 +352,136 @@ async def sweep_expired_games() -> int:
 
 # --- players mid-game ----------------------------------------------------------
 
+async def join_game(*, member_id: int, table_id: int, ip: str | None = None):
+    """QR flow: scan a table's QR to take a slot.
+
+    No running game -> starts one (slot 1, timing + lights on). Running game ->
+    appends this member as the next slot (up to the game's max players).
+    Returns (ok, code_or_dict); dict: {session, status: started|joined|already_joined, slot}.
+    """
+    await sweep_expired_games()
+    member = await col("members").find_one({"id": member_id})
+    if not member:
+        return (False, "member_not_found")
+    table = await col("tables").find_one({"id": table_id})
+    if not table or not table.get("is_active", True):
+        return (False, "table_unavailable")
+    game = await get_game(table.get("game_id"))
+    if game is not None and not game.get("is_active", True):
+        return (False, "game_unavailable")
+
+    session = await col("sessions").find_one({"table_id": table_id, "status": "running"})
+    if not session:
+        ok, result = await start_game(member_id=member_id, table_id=table_id, player_count=1, ip=ip)
+        if not ok:
+            return (False, result)
+        return (True, {"session": result, "status": "started", "slot": 1})
+
+    payer = await col("members").find_one({"id": session["member_id"]})
+    slots = _synced_slots(session, (payer or {}).get("name", ""))
+    for index, slot in enumerate(slots):
+        if slot["member_id"] == member_id:
+            return (True, {"session": session, "status": "already_joined", "slot": index + 1})
+
+    other = await col("sessions").find_one(
+        {"status": "running", "$or": [{"member_id": member_id}, {"slots.member_id": member_id}]}
+    )
+    if other:
+        return (False, "member_busy")
+
+    settings = await get_settings()
+    pricing = session.get("pricing") or resolve_pricing(table, settings, game)
+    max_players = int(pricing.get("max_players", 6))
+    if len(slots) >= max_players:
+        return (False, "table_full")
+    if session.get("billable", True) and int(member["credit_paise"]) < int(settings["min_balance_paise"]):
+        return (False, {"code": "low_credit", "required_paise": int(settings["min_balance_paise"])})
+
+    new_count = len(slots) + 1
+    slot = {"member_id": member_id, "name": member["name"], "joined_at": now_utc()}
+    rate = (
+        effective_rate_per_min(
+            base_rate_per_min_paise=int(pricing.get("base_rate_per_min_paise", 0)),
+            extra_player_rate_per_min_paise=int(pricing.get("extra_player_rate_per_min_paise", 0)),
+            extra_player_charge_enabled=bool(pricing.get("extra_player_charge_enabled", True)),
+            base_players=int(pricing.get("base_players", 2)),
+            player_count=new_count,
+        )
+        if session.get("billable", True)
+        else 0
+    )
+    # Atomic append guarded by the slot cap, so simultaneous scans cannot overfill the table.
+    updated = await col("sessions").find_one_and_update(
+        {"id": session["id"], "status": "running", "player_count": {"$lt": max_players}},
+        {
+            "$push": {"slots": slot, "segments": {"from_at": now_utc(), "player_count": new_count, "rate_per_min_paise": rate}},
+            "$inc": {"player_count": 1},
+        },
+        return_document=ReturnDocument.AFTER,
+    )
+    if not updated:
+        return (False, "table_full")
+    await write_log(
+        {
+            "actor": "member",
+            "action": "game.slot_joined",
+            "member_id": member_id,
+            "message": f"{member['name']} took slot {new_count} on {table['name']} (QR join) — now {_fmt_paise(rate)}/min",
+            "meta": {"sessionId": session["id"], "slot": new_count, "playerCount": new_count, "ratePerMinPaise": rate},
+            "ip": ip,
+        }
+    )
+    return (True, {"session": updated, "status": "joined", "slot": new_count})
+
+
+async def remove_member_slot(session_id: int, *, actor_member_id: int, target_member_id: int, ip: str | None = None):
+    """Remove a named member's slot. The payer may remove anyone; a member may remove themselves (leave)."""
+    session = await col("sessions").find_one({"id": session_id, "status": "running"})
+    if not session:
+        return (False, "not_found")
+    if target_member_id == session["member_id"]:
+        return (False, "cannot_remove_payer")
+    if actor_member_id != session["member_id"] and actor_member_id != target_member_id:
+        return (False, "not_found")
+    payer = await col("members").find_one({"id": session["member_id"]})
+    slots = _synced_slots(session, (payer or {}).get("name", ""))
+    removed = next((s for s in slots if s["member_id"] == target_member_id), None)
+    if not removed:
+        return (False, "not_found")
+    kept = [s for s in slots if s["member_id"] != target_member_id]
+    table = await col("tables").find_one({"id": session["table_id"]})
+    updated = await _apply_slots(
+        session,
+        kept,
+        actor="member",
+        ip=ip,
+        message=f"{removed['name']} left their slot on {(table or {}).get('name', 'a table')} — now {{rate}}/min",
+    )
+    if not updated:
+        return (False, "not_found")
+    return (True, updated)
+
+
+async def leave_game(*, member_id: int, ip: str | None = None):
+    """Leave the running game: slot members free their slot; the payer stopping settles the game."""
+    session = await col("sessions").find_one(
+        {"status": "running", "$or": [{"member_id": member_id}, {"slots.member_id": member_id}]},
+        sort=[("id", -1)],
+    )
+    if not session:
+        return (False, "no_game")
+    if session["member_id"] == member_id:
+        result = await settle_game(session["id"], {"by": "member", "member_id": member_id}, ip)
+        return (True, {"status": "stopped", "session_id": session["id"], "result": result})
+    ok, result = await remove_member_slot(session["id"], actor_member_id=member_id, target_member_id=member_id, ip=ip)
+    if not ok:
+        return (False, result)
+    return (True, {"status": "left", "session": result})
+
+
 async def set_player_count(session_id: int, player_count: int, *, by_member_id: int | None = None, by_owner: bool = False, ip: str | None = None):
+    """Payer/owner adjusts the count. Named member slots are never dropped here:
+    the count only adds/removes anonymous guest slots around them."""
     session = await col("sessions").find_one({"id": session_id})
     if not session or session["status"] != "running":
         return (False, "not_found")
@@ -292,49 +491,41 @@ async def set_player_count(session_id: int, player_count: int, *, by_member_id: 
     max_players = int(pricing.get("max_players", 6))
     if player_count < 1 or player_count > max_players:
         return (False, "invalid_players")
-    if player_count == session["player_count"]:
+    payer = await col("members").find_one({"id": session["member_id"]})
+    slots = _synced_slots(session, (payer or {}).get("name", ""))
+    named = [s for s in slots if s["member_id"] is not None]
+    existing_anon = [s for s in slots if s["member_id"] is None]
+    anon_needed = player_count - len(named)
+    if anon_needed < 0:
+        return (False, "invalid_players")
+    if player_count == int(session.get("player_count", 1)) and len(slots) == player_count:
         return (True, session)
-
+    started = session.get("started_at") or now_utc()
+    new_slots = list(named)
+    for i in range(anon_needed):
+        new_slots.append(
+            existing_anon[i]
+            if i < len(existing_anon)
+            else {"member_id": None, "name": f"Player {len(named) + i + 1}", "joined_at": started}
+        )
     table = await col("tables").find_one({"id": session["table_id"]})
-    settings = await get_settings()
-    # Re-resolve against current table pricing only for the *shape* (extra enabled etc. were
-    # locked at start in session.pricing) — rate must stay consistent with the locked snapshot.
-    rate = effective_rate_per_min(
-        base_rate_per_min_paise=int(pricing.get("base_rate_per_min_paise", 0)),
-        extra_player_rate_per_min_paise=int(pricing.get("extra_player_rate_per_min_paise", 0)),
-        extra_player_charge_enabled=bool(pricing.get("extra_player_charge_enabled", True)),
-        base_players=int(pricing.get("base_players", 2)),
-        player_count=player_count,
-    ) if session.get("billable", True) else 0
-    segments = list(session["segments"]) + [{"from_at": now_utc(), "player_count": player_count, "rate_per_min_paise": rate}]
-    updated = await col("sessions").find_one_and_update(
-        {"id": session_id, "status": "running"},
-        {"$set": {"player_count": player_count, "segments": segments}},
-        return_document=ReturnDocument.AFTER,
+    updated = await _apply_slots(
+        session,
+        new_slots,
+        actor="owner" if by_owner else "member",
+        ip=ip,
+        message=f"{(payer or {}).get('name', 'Member')} changed players on {(table or {}).get('name', 'a table')} to {player_count} — now {{rate}}/min",
     )
     if not updated:
         return (False, "not_found")
-    member = await col("members").find_one({"id": session["member_id"]})
-    await write_log(
-        {
-            "actor": "owner" if by_owner else "member",
-            "action": "game.players_changed",
-            "member_id": session["member_id"],
-            "message": f"{(member or {}).get('name', 'Member')} changed players on {(table or {}).get('name', 'a table')} to {player_count} — now {_fmt_paise(rate)}/min",
-            "meta": {"sessionId": session_id, "playerCount": player_count, "ratePerMinPaise": rate},
-            "ip": ip,
-        }
-    )
     return (True, updated)
-
-
 # --- views --------------------------------------------------------------------
 
 def segment_view(seg: dict) -> dict:
     return {"fromAt": iso(seg["from_at"]), "playerCount": seg["player_count"], "ratePerMinPaise": int(seg["rate_per_min_paise"])}
 
 
-async def live_game_view(session: dict, member: dict | None, table: dict, settings: dict, game: dict | None = None) -> dict:
+async def live_game_view(session: dict, member: dict | None, table: dict, settings: dict, game: dict | None = None, viewer_member_id: int | None = None) -> dict:
     from ..billing import auto_stop_at as _auto
 
     credit = int(member["credit_paise"]) if member else 0
@@ -353,6 +544,8 @@ async def live_game_view(session: dict, member: dict | None, table: dict, settin
         "creditPaise": credit,
         "billSoFarPaise": int(bill_now["amount_paise"]),
         "playerCount": int(session.get("player_count", 1)),
+        "isPayer": viewer_member_id is not None and session["member_id"] == viewer_member_id,
+        "slots": [_slot_view(s, payer_id=session["member_id"], viewer_id=viewer_member_id) for s in _synced_slots(session, member["name"] if member else "")],
         "segments": [segment_view(s) for s in session["segments"]],
         "kind": session.get("kind", "game"),
         "tournamentId": session.get("tournament_id"),
@@ -388,6 +581,7 @@ async def list_tables_with_games(*, owner_view: bool) -> list[dict]:
                     "segments": full["segments"],
                     "kind": full["kind"],
                     "gameName": full.get("gameName"),
+                    "slots": [{"name": s["name"], "isPayer": s["isPayer"]} for s in full.get("slots", [])],
                 }
         out.append(
             {
@@ -420,14 +614,17 @@ async def list_tables_with_games(*, owner_view: bool) -> list[dict]:
 
 
 async def get_running_game_for_member(member_id: int):
-    session = await col("sessions").find_one({"member_id": member_id, "status": "running"})
+    session = await col("sessions").find_one(
+        {"status": "running", "$or": [{"member_id": member_id}, {"slots.member_id": member_id}]},
+        sort=[("id", -1)],
+    )
     if not session:
         return None
     table = await col("tables").find_one({"id": session["table_id"]})
     settings = await get_settings()
-    member = await col("members").find_one({"id": member_id})
+    payer = await col("members").find_one({"id": session["member_id"]})
     game_doc = await get_game((table or {}).get("game_id"))
-    view = await live_game_view(session, member, table or {}, settings, game_doc)
+    view = await live_game_view(session, payer, table or {}, settings, game_doc, viewer_member_id=member_id)
     return {
         "sessionId": session["id"],
         "tableId": session["table_id"],
@@ -440,6 +637,10 @@ async def get_running_game_for_member(member_id: int):
         "ratePerMinPaise": view["ratePerMinPaise"],
         "hourlyRatePaise": view["hourlyRatePaise"],
         "playerCount": view["playerCount"],
+        "isPayer": view["isPayer"],
+        "slots": view["slots"],
+        "memberId": session["member_id"],
+        "memberName": (payer or {}).get("name", ""),
         "segments": view["segments"],
         "kind": view["kind"],
         "tournamentId": view["tournamentId"],

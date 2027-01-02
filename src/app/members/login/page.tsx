@@ -11,8 +11,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Log in" };
 
 export default async function MemberLoginPage({ searchParams }: { searchParams: SearchParams }) {
-  if (await getMemberAuth()) redirect("/members");
   const params = await searchParams;
+  const rawNext = one(params.next);
+  const next = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  if (await getMemberAuth()) redirect(next ?? "/members");
   const error = errorMessage(one(params.e));
   const notice = noticeMessage(one(params.ok));
   const token = await csrfToken();
@@ -24,7 +26,7 @@ export default async function MemberLoginPage({ searchParams }: { searchParams: 
       footer={
         <>
           New to the club?{" "}
-          <Link href="/members/register" className="font-semibold text-brand-500 underline-offset-4 hover:underline">
+          <Link href={next ? `/members/register?next=${encodeURIComponent(next)}` : "/members/register"} className="font-semibold text-brand-500 underline-offset-4 hover:underline">
             Create an account
           </Link>
         </>
@@ -35,6 +37,7 @@ export default async function MemberLoginPage({ searchParams }: { searchParams: 
 
       <form method="post" action="/api/members/auth/login" className="space-y-4">
         <input type="hidden" name={CSRF_FIELD} value={token} />
+        {next && <input type="hidden" name="next" value={next} />}
         <div>
           <label htmlFor="phone" className="label-dark">
             Mobile number

@@ -129,6 +129,9 @@ function TableCard({
       <MiniTable look={table.lightOn ? "lit" : "dim"}>
         <div className="flex min-h-[7.5rem] flex-col items-center justify-center px-3 py-4 text-center">
           <p className="max-w-full truncate font-semibold">{game.memberName ?? "Player"}</p>
+          {game.kind !== "tournament" && game.slots && game.slots.length > 0 && (
+            <p className="mt-1 max-w-full truncate text-xs text-chalk/75">{game.slots.map((s) => s.name).join(" · ")}</p>
+          )}
           <p className="digits mt-1 text-4xl font-semibold leading-none" role="timer" aria-live="off">
             {formatClock(elapsedSeconds)}
           </p>

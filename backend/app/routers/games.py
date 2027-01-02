@@ -9,7 +9,10 @@ from ..db import using_fallback
 from ..services.common import get_settings, iso, list_game_types, now_utc, settings_view
 from ..services.games import (
     get_running_game_for_member,
+    join_game,
+    leave_game,
     list_tables_with_games,
+    remove_member_slot,
     set_player_count,
     settle_game,
     start_game,
@@ -152,6 +155,122 @@ async def game_stop_json(request: Request):
     if not csrf_ok(request, body, auth["binding"]):
         return error_response(403, "csrf", "Security check failed. Please try again.")
     return await _stop(request, body, auth)
+
+
+async def _join(request: Request):
+    body = await parse_body(request)
+    as_json = is_json_request(request)
+    auth = await get_member_auth(request)
+    table_id = parse_id(body.get("tableId") or body.get("table_id"))
+    join_path = f"/members/join?table={table_id}" if table_id else "/members"
+    if not auth:
+        if as_json:
+            return error_response(401, "unauthorized", "Please log in again.")
+        from urllib.parse import quote
+
+        return see_other(f"/members/login?next={quote(join_path, safe='')}")
+    if not csrf_ok(request, body, auth["binding"]):
+        return error_response(403, "csrf", "Security check failed. Please try again.") if as_json else see_other(f"{join_path}&e=csrf" if table_id else "/members?e=csrf")
+    if not table_id:
+        return error_response(400, "table_unavailable", "That table is not available right now.") if as_json else see_other("/members?e=table_unavailable")
+    ok, result = await join_game(member_id=auth["member"]["id"], table_id=table_id, ip=client_ip(request.headers))
+    if ok:
+        if as_json:
+            session = result["session"]
+            return json_response({"ok": True, "sessionId": session["id"], "status": result["status"], "slot": result["slot"], "playerCount": int(session.get("player_count", 1))})
+        return see_other("/members")
+    code = result["code"] if isinstance(result, dict) else result
+    messages = {
+        "member_busy": "You already have a game running on another table.",
+        "table_full": "All slots on this table are taken.",
+        "game_unavailable": "That game is not available right now.",
+        "table_unavailable": "That table is not available right now.",
+        "low_credit": "You need more credit to take a slot. Ask the desk to top up.",
+        "member_not_found": "Please log in again.",
+    }
+    if as_json:
+        payload = {"error": code, "message": messages.get(code, "Could not join this table."), "ok": False}
+        if isinstance(result, dict) and "required_paise" in result:
+            payload["requiredPaise"] = result["required_paise"]
+        return json_response(payload, 400)
+    return see_other(f"/members/join?table={table_id}&e={code}")
+
+
+@router.post("/api/games/join")
+async def game_join_json(request: Request):
+    return await _join(request)
+
+
+@router.post("/api/members/game/join")
+async def member_join_form(request: Request):
+    return await _join(request)
+
+
+async def _leave(request: Request):
+    body = await parse_body(request)
+    as_json = is_json_request(request)
+    auth = await get_member_auth(request)
+    if not auth:
+        return error_response(401, "unauthorized", "Please log in again.") if as_json else see_other("/members/login")
+    if not csrf_ok(request, body, auth["binding"]):
+        return error_response(403, "csrf", "Security check failed. Please try again.") if as_json else see_other("/members?e=csrf")
+    ok, result = await leave_game(member_id=auth["member"]["id"], ip=client_ip(request.headers))
+    if not ok:
+        return error_response(400, result, "You have no game running.") if as_json else see_other("/members?e=no_game")
+    if as_json:
+        data = {"ok": True, "status": result["status"]}
+        if result["status"] == "stopped":
+            data["sessionId"] = result["session_id"]
+            if result.get("result", {}).get("status") == "settled":
+                data["bill"] = result["result"]["bill"]
+        else:
+            data["sessionId"] = result["session"]["id"]
+            data["playerCount"] = int(result["session"].get("player_count", 1))
+        return json_response(data)
+    if result["status"] == "stopped" and result.get("result", {}).get("status") == "settled":
+        return see_other(f"/members/bills/{result['session_id']}?stopped=1")
+    return see_other("/members")
+
+
+@router.post("/api/games/leave")
+async def game_leave_json(request: Request):
+    return await _leave(request)
+
+
+@router.post("/api/members/game/leave")
+async def member_leave_form(request: Request):
+    return await _leave(request)
+
+
+async def _remove_slot(request: Request, session_hint: int | None = None):
+    body = await parse_body(request)
+    as_json = is_json_request(request)
+    auth = await get_member_auth(request)
+    if not auth:
+        return error_response(401, "unauthorized", "Please log in again.") if as_json else see_other("/members/login")
+    if not csrf_ok(request, body, auth["binding"]):
+        return error_response(403, "csrf", "Security check failed. Please try again.") if as_json else see_other("/members?e=csrf")
+    session_id = session_hint or parse_id(body.get("sessionId") or body.get("session_id"))
+    target_id = parse_id(body.get("memberId") or body.get("member_id"))
+    if not session_id or not target_id:
+        return error_response(400, "not_found", "Could not remove that player.") if as_json else see_other("/members?e=not_found")
+    ok, result = await remove_member_slot(session_id, actor_member_id=auth["member"]["id"], target_member_id=target_id, ip=client_ip(request.headers))
+    if not ok:
+        messages = {"not_found": "That player is no longer on this table.", "cannot_remove_payer": "The player who started the table pays and cannot be removed — stop the game instead."}
+        return error_response(400, result, messages.get(result, "Could not remove that player.")) if as_json else see_other("/members?e=not_found")
+    if as_json:
+        return json_response({"ok": True, "sessionId": session_id, "playerCount": int(result.get("player_count", 1))})
+    return see_other("/members")
+
+
+@router.post("/api/games/{session_id}/slots/remove")
+async def game_remove_slot_json(session_id: int, request: Request):
+    return await _remove_slot(request, session_hint=session_id)
+
+
+@router.post("/api/members/game/remove-slot")
+async def member_remove_slot_form(request: Request):
+    return await _remove_slot(request)
 
 
 @router.post("/api/games/{session_id}/players")

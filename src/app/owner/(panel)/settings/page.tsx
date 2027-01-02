@@ -50,7 +50,7 @@ export default async function OwnerSettingsPage() {
         </h2>
         <p className="mb-2 mt-1 text-sm text-ink-soft">
           Add the games you offer — Pool, Snooker, PlayStation, Chess Board or anything else — and set each game&rsquo;s
-          per-minute price here once. Tables inherit their game&rsquo;s rate unless you override it on the table itself.
+          per-minute price here once. Tables inherit their game&rsquo;s rate unless you override it on the table itself. Each table&apos;s QR code is in the Tables section below — print it and stick it by the table so members can scan and take a slot.
         </p>
         <GamesManager games={games} csrf={token} />
       </section>

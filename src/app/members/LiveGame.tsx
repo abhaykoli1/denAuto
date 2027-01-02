@@ -16,6 +16,13 @@ export interface LiveGameSegment {
   ratePerMinPaise: number;
 }
 
+export interface LiveGameSlot {
+  memberId: number | null;
+  name: string;
+  isPayer: boolean;
+  isYou?: boolean;
+}
+
 export interface LiveGameProps {
   sessionId: number;
   tableName: string;
@@ -30,6 +37,8 @@ export interface LiveGameProps {
   kind: string;
   lightOn: boolean;
   gameName?: string | null;
+  slots?: LiveGameSlot[];
+  isPayer?: boolean;
   csrf: string;
 }
 
@@ -48,6 +57,10 @@ export function LiveGame(props: LiveGameProps) {
     ratePerMinPaise: s.ratePerMinPaise,
   }));
   const billable = props.kind !== "tournament";
+  const isPayer = props.isPayer ?? true;
+  const slots = props.slots ?? [];
+  const guestCount = slots.filter((s) => s.memberId === null).length;
+  const payerName = slots.find((s) => s.isPayer)?.name;
   const [nowMs, setNowMs] = useState(() => Date.parse(props.serverNow));
   const [changing, setChanging] = useState(false);
   const [changeError, setChangeError] = useState<string | null>(null);
@@ -112,7 +125,7 @@ export function LiveGame(props: LiveGameProps) {
       <div className="mb-3 flex items-center justify-between gap-3 px-1">
         <p className="flex items-center gap-2 text-sm font-semibold">
           <span className="live-dot" aria-hidden />
-          {exhausted ? "Credit used up — stopping" : billable ? "Game running" : "Tournament match"}
+          {exhausted ? "Credit used up — stopping" : billable ? (isPayer ? "Game running" : "You're in this game") : "Tournament match"}
         </p>
         <div className="text-right">
           <p className="font-display text-lg font-semibold">{props.tableName}</p>
@@ -133,7 +146,7 @@ export function LiveGame(props: LiveGameProps) {
         </div>
       </MiniTable>
 
-      {billable && totalMs > 0 && (
+      {isPayer && billable && totalMs > 0 && (
         <div className="mt-4 px-1">
           <div className="flex items-center justify-between gap-2">
             <p className="eyebrow text-coffee-500">Credit used</p>
@@ -182,37 +195,72 @@ export function LiveGame(props: LiveGameProps) {
         </div>
       </dl>
 
-      {billable && (
+      {billable && slots.length > 0 && (
         <div className="mt-3 rounded-xl bg-cream-100 px-3 py-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">
-              {props.playerCount} {props.playerCount === 1 ? "player" : "players"} · {formatPaiseShort(props.ratePerMinPaise)}/min
+              Slots · {slots.length}/{props.maxPlayers}
             </p>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
-                disabled={changing || props.playerCount <= 1}
-                onClick={() => void changePlayers(props.playerCount - 1)}
-                aria-label="One player left"
-              >
-                <Icon name="minus" className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
-                disabled={changing || props.playerCount >= props.maxPlayers}
-                onClick={() => void changePlayers(props.playerCount + 1)}
-                aria-label="One more player joined"
-              >
-                <Icon name="plus" className="h-4 w-4" />
-              </button>
-            </div>
+            <p className="num text-xs font-semibold text-coffee-500">{formatPaiseShort(props.ratePerMinPaise)}/min</p>
           </div>
-          <p className="mt-1.5 text-xs leading-relaxed text-coffee-500">
-            Someone else playing? Tap + — each extra player adds the table&apos;s extra-player charge per minute from
-            the next minute.
-          </p>
+          <ul className="mt-2.5 space-y-1.5">
+            {slots.map((slot, index) => (
+              <li key={`${slot.memberId ?? "guest"}-${index}`} className="flex items-center gap-2.5 text-sm">
+                <span className="grid size-7 flex-none place-items-center rounded-full border border-brand-500/30 bg-brand-500/10 text-xs font-bold text-brand-600" aria-hidden>
+                  {(slot.name.trim()[0] ?? "?").toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium">{slot.name || `Player ${index + 1}`}</span>
+                {slot.isPayer ? (
+                  <span className="eyebrow flex-none rounded-full bg-brand-500 px-2 py-0.5 text-[0.6rem] text-white">Payer</span>
+                ) : slot.isYou ? (
+                  <span className="eyebrow flex-none rounded-full border border-coffee-900/20 px-2 py-0.5 text-[0.6rem] text-coffee-700">You</span>
+                ) : slot.memberId === null ? (
+                  <span className="eyebrow flex-none text-[0.6rem] text-coffee-500">Guest</span>
+                ) : null}
+                {isPayer && !slot.isPayer && slot.memberId !== null && (
+                  <form method="post" action="/api/members/game/remove-slot">
+                    <input type="hidden" name={CSRF_FIELD} value={props.csrf} />
+                    <input type="hidden" name="sessionId" value={props.sessionId} />
+                    <input type="hidden" name="memberId" value={slot.memberId} />
+                    <button type="submit" className="grid size-8 flex-none place-items-center rounded-full border border-coffee-900/15 text-coffee-700 transition hover:border-cue-500/50 hover:text-cue-600" aria-label={`Remove ${slot.name} from this table`}>
+                      <Icon name="x" className="h-3.5 w-3.5" />
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          {isPayer ? (
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-coffee-900/10 pt-3">
+              <p className="text-xs leading-relaxed text-coffee-500">
+                Friends scan the table&apos;s QR code to take a slot themselves. Guest players without the app count too.
+              </p>
+              <div className="flex flex-none items-center gap-1.5">
+                <button
+                  type="button"
+                  className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
+                  disabled={changing || guestCount === 0}
+                  onClick={() => void changePlayers(slots.length - 1)}
+                  aria-label="Remove guest player"
+                >
+                  <Icon name="minus" className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-dark btn-sm !min-h-10 !w-10 !rounded-full !px-0"
+                  disabled={changing || slots.length >= props.maxPlayers}
+                  onClick={() => void changePlayers(slots.length + 1)}
+                  aria-label="Add guest player"
+                >
+                  <Icon name="plus" className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 border-t border-coffee-900/10 pt-3 text-xs leading-relaxed text-coffee-500">
+              You&apos;re in a slot — the bill goes to {payerName ?? "the payer"}. Leave anytime below; your slot frees up for the next player.
+            </p>
+          )}
           {changeError && (
             <p role="alert" className="mt-2 text-xs font-semibold text-cue-600">
               {changeError}
@@ -222,17 +270,28 @@ export function LiveGame(props: LiveGameProps) {
         </div>
       )}
 
-      <form method="post" action="/api/members/game/stop" className="mt-4">
-        <input type="hidden" name={CSRF_FIELD} value={props.csrf} />
-        <input type="hidden" name="sessionId" value={props.sessionId} />
-        <PendingButton className="btn btn-stop w-full text-base" pendingLabel="Stopping…">
-          Stop game{billable ? ` · pay ${formatPaise(bill)}` : ""}
-        </PendingButton>
-      </form>
+      {isPayer ? (
+        <form method="post" action="/api/members/game/stop" className="mt-4">
+          <input type="hidden" name={CSRF_FIELD} value={props.csrf} />
+          <input type="hidden" name="sessionId" value={props.sessionId} />
+          <PendingButton className="btn btn-stop w-full text-base" pendingLabel="Stopping…">
+            Stop game{billable ? ` · pay ${formatPaise(bill)}` : ""}
+          </PendingButton>
+        </form>
+      ) : (
+        <form method="post" action="/api/members/game/leave" className="mt-4">
+          <input type="hidden" name={CSRF_FIELD} value={props.csrf} />
+          <input type="hidden" name="sessionId" value={props.sessionId} />
+          <PendingButton className="btn btn-outline-dark w-full text-base" pendingLabel="Leaving…">
+            Leave this table
+          </PendingButton>
+        </form>
+      )}
 
       <p className="mt-3 px-1 text-xs leading-relaxed text-coffee-500">
-        The timer runs on the club&apos;s server and the table light stays on while you play. You can close this page:
-        the game keeps running and stops by itself when your credit runs out.
+        {isPayer
+          ? "The timer runs on the club's server and the table light stays on while you play. You can close this page: the game keeps running and stops by itself when your credit runs out."
+          : `The timer runs on the club's server. ${payerName ?? "The payer"} is paying for this table until they stop the game or their credit runs out.`}
       </p>
     </section>
   );

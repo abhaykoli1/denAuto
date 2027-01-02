@@ -154,10 +154,12 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
           ratePerMinPaise={game.ratePerMinPaise}
           playerCount={game.playerCount}
           maxPlayers={game.pricing?.max_players ?? club.maxPlayers}
-          creditPaise={member.creditPaise}
+          creditPaise={game.creditPaise ?? member.creditPaise}
           kind={game.kind}
           lightOn={game.lightOn}
           gameName={game.gameName}
+          slots={game.slots}
+          isPayer={game.isPayer}
           csrf={token}
         />
       ) : (
@@ -229,8 +231,7 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                   const baseRate = rateFor(table.pricing, table.pricing.base_players);
                   const required = requiredBalanceToStart(club.minBalancePaise, baseRate);
                   const canAfford = member.creditPaise >= required;
-                  const playerOptions = Array.from({ length: table.maxPlayers }, (_, i) => i + 1);
-                  return (
+                                    return (
                     <li key={table.id}>
                       <MiniTable look={table.lightOn ? "lit" : busy ? "lit" : gameOff ? "closed" : "dim"} className="transition-transform duration-200 hover:-translate-y-0.5">
                         <div className="flex aspect-[2/1] flex-col items-center justify-center px-2 text-center">
@@ -248,22 +249,15 @@ export default async function MembersHomePage({ searchParams }: { searchParams: 
                       </MiniTable>
                       {busy || gameOff ? (
                         <p className="mt-2 flex min-h-12 items-center justify-center rounded-[0.9rem] border border-coffee-900/10 text-sm font-semibold text-coffee-500">
-                          {busy ? "In use" : "Unavailable"}
+                          {busy ? `In use · ${table.game?.playerCount ?? 1} playing` : "Unavailable"}
                         </p>
                       ) : (
                         <form method="post" action="/api/members/game/start" className="mt-2 space-y-1.5">
                           <input type="hidden" name={CSRF_FIELD} value={token} />
                           <input type="hidden" name="tableId" value={table.id} />
-                          <label className="block">
-                            <span className="sr-only">Players on {table.name}</span>
-                            <select name="playerCount" defaultValue={table.pricing.base_players} className="field-dark !min-h-11 text-sm" aria-label={`Players on ${table.name}`}>
-                              {playerOptions.map((n) => (
-                                <option key={n} value={n}>
-                                  {n} {n === 1 ? "player" : "players"} · {formatPaiseShort(rateFor(table.pricing, n))}/min
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                          <p className="px-1 text-center text-[0.7rem] leading-relaxed text-coffee-500">
+                            Friends playing too? Scan this table&apos;s QR code to take a slot.
+                          </p>
                           <PendingButton className="btn btn-brass w-full" pendingLabel="Starting… (lights on)" disabled={!canAfford}>
                             Start
                           </PendingButton>
